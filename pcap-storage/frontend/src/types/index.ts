@@ -7,6 +7,7 @@ export interface User {
   created_at: string;
   is_active: boolean;
   api_key?: string;
+  last_login?: string | null;
 }
 
 export interface LoginRequest {

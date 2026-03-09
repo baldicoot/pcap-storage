@@ -2,10 +2,11 @@ from fastapi import APIRouter, HTTPException, Depends, Request
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.schemas.auth import LoginRequest, TokenResponse, UserResponse
-from app.schemas.user import UserCreate
+from app.schemas.user import UserCreate, PasswordChange
 from app.services.auth_service import AuthService
 from app.services.user_service import UserService
 from app.services.log_service import LogService, LogAction
+from app.api.deps import CurrentUser
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -20,6 +21,11 @@ async def login(
     user = auth_service.authenticate_user(data.username, data.password)
     if not user:
         raise HTTPException(status_code=401, detail="Invalid username or password")
+
+    # Update last login time
+    from datetime import datetime, timezone
+    user.last_login = datetime.now(timezone.utc)
+    db.commit()
 
     access_token = auth_service.create_access_token(
         user_id=str(user.id),
@@ -53,7 +59,8 @@ async def login(
             role=user.role,
             api_key=user.api_key or "",
             created_at=user.created_at,
-            is_active=user.is_active
+            is_active=user.is_active,
+            last_login=user.last_login
         )
     )
 
@@ -96,3 +103,43 @@ async def register(
         created_at=user.created_at,
         is_active=user.is_active
     )
+
+
+@router.post("/change-password")
+async def change_password(
+    data: PasswordChange,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: CurrentUser = None
+):
+    auth_service = AuthService(db)
+    user_service = UserService(db)
+
+    # Verify old password
+    user = auth_service.authenticate_user(current_user.username, data.old_password)
+    if not user:
+        raise HTTPException(status_code=400, detail="旧密码不正确")
+
+    # Change password
+    success = user_service.set_user_password(str(current_user.id), data.new_password)
+    if not success:
+        raise HTTPException(status_code=404, detail="用户不存在")
+
+    # Log password change
+    try:
+        log_service = LogService(db)
+        client_ip = request.client.host if request.client else None
+        log_service.log(
+            user_id=str(current_user.id),
+            username=current_user.username,
+            action="change_password",
+            resource_type="user",
+            resource_id=str(current_user.id),
+            resource_name=current_user.username,
+            details="User changed password",
+            ip_address=client_ip
+        )
+    except Exception:
+        pass
+
+    return {"message": "密码修改成功"}

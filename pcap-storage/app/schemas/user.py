@@ -23,5 +23,11 @@ class UserResponse(UserBase):
     api_key: str
     created_at: datetime
     is_active: bool
+    last_login: Optional[datetime] = None
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class PasswordChange(BaseModel):
+    old_password: str
+    new_password: str = Field(..., min_length=1)

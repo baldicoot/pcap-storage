@@ -12,9 +12,9 @@ PCAP Storage System - a FastAPI backend with a React frontend for storing and ma
 pcap-storage/
 ├── app/                    # FastAPI backend
 │   ├── api/v1/            # API routes (auth, packets, tags, users, stats)
-│   ├── models/             # SQLAlchemy models
+│   ├── models/             # SQLAlchemy models (User, Packet, Tag, OperationLog)
 │   ├── schemas/            # Pydantic request/response schemas
-│   ├── services/           # Business logic layer
+│   ├── services/           # Business logic layer (AuthService, UserService, etc.)
 │   ├── utils/              # Utilities (permissions, etc.)
 │   ├── main.py             # FastAPI app entry point
 │   ├── config.py           # Settings using pydantic-settings
@@ -81,22 +81,46 @@ JWT Bearer token authentication. Token is included in `Authorization: Bearer <to
 - Frontend: Token stored in `localStorage.getItem('token')`, auto-added by axios interceptor
 
 ### Role-Based Access Control
-Roles defined in `app/utils/permissions.py`: `Role.ADMIN`, `Role.USER`, `Role.VIEWER`
-- Use `require_role([Role.ADMIN])` decorator for admin-only endpoints
+Roles defined in `app/utils/permissions.py`: `Role.ADMIN`, `Role.POWER_USER`, `Role.USER`, `Role.READONLY`
+- Use `check_permission()` for permission checking in endpoints
 
 ## Database
-- Default: PostgreSQL (configured in `.env`)
+
+- Default: PostgreSQL via Unix socket `/var/run/postgresql`
 - Migrations managed by Alembic
 - Models use SQLAlchemy ORM with PostgreSQL UUID type
 
+### Key Models
+- **User**: username, password_hash, api_key, role, is_active
+- **Packet**: filename, original_filename, protocol, size, uploaded_by, tags
+- **Tag**: name, created_by, created_at
+- **OperationLog**: user_id, username, action, resource_type, resource_id, resource_name, details, ip_address, created_at
+
 ## Frontend API Client
+
 - Axios instance in `src/api/client.ts`
 - Base URL: `${VITE_API_URL}/api/v1` (defaults to relative path for dev proxy)
 - Dev server proxies `/api` requests to `http://localhost:8000`
 
+## Frontend Pages
+
+- **LoginPage**: Split-screen login with JWT authentication
+- **StatsPage**: Dashboard with packet stats, protocol distribution, top tags, user contributions, operation logs
+- **PacketListPage**: Packet list with search, filtering, sorting, tag management
+- **PacketDetailPage**: Packet details with metadata and tags
+- **UploadPage**: Upload packets with tag assignment
+- **TagManagementPage**: Tag list with creator info, searchable and sortable
+- **UserManagementPage**: User CRUD with role management, enable/disable
+
 ## CORS Configuration
+
 Backend CORS is configured with specific origins (not `*`). Update `app/main.py` if adding new frontend origins.
 
 ## Key Dependencies
-- Backend: FastAPI, SQLAlchemy, Alembic, PostgreSQL, Pydantic, slowapi (rate limiting)
-- Frontend: React 18, React Router 6, TanStack Query, Axios, TailwindCSS, Zod
+
+- Backend: FastAPI, SQLAlchemy, Alembic, PostgreSQL, Pydantic, slowapi (rate limiting), bcrypt/passlib (password hashing)
+- Frontend: React 18, React Router 6, TanStack Query, Axios, TailwindCSS, Zod, Lucide icons
+
+## Current Date
+
+2026-03-09

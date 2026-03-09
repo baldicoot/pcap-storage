@@ -10,4 +10,11 @@ export const authApi = {
     const response = await api.post('/auth/register', data);
     return response.data;
   },
+  changePassword: async (oldPassword: string, newPassword: string) => {
+    const response = await api.post('/auth/change-password', {
+      old_password: oldPassword,
+      new_password: newPassword,
+    });
+    return response.data;
+  },
 };
