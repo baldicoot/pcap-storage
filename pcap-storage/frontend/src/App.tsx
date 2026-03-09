@@ -13,7 +13,16 @@ import { StatsPage } from '@/features/stats/StatsPage';
 const queryClient = new QueryClient();
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-100">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-cyan-500" />
+      </div>
+    );
+  }
+
   return isAuthenticated ? <>{children}</> : <Navigate to="/login" />;
 }
 
@@ -29,7 +38,7 @@ function AppRoutes() {
           </ProtectedRoute>
         }
       >
-        <Route index element={<Navigate to="/packets" />} />
+        <Route index element={<Navigate to="/stats" />} />
         <Route path="packets" element={<PacketListPage />} />
         <Route path="packets/:id" element={<PacketDetailPage />} />
         <Route path="packets/upload" element={<UploadPage />} />

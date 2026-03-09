@@ -2,8 +2,8 @@ import { api } from './client';
 import { Tag } from '../types';
 
 export const tagsApi = {
-  list: async () => {
-    const response = await api.get<Tag[]>('/tags');
+  list: async (params?: { search?: string; username?: string; skip?: number; limit?: number }) => {
+    const response = await api.get<Tag[]>('/tags', { params });
     return response.data;
   },
   create: async (data: { name: string }) => {

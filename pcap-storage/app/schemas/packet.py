@@ -21,6 +21,7 @@ class PacketResponse(PacketBase):
     file_size: int
     checksum: Optional[str]
     uploaded_by: Optional[str]
+    uploaded_by_username: Optional[str] = None
     created_at: datetime
     updated_at: datetime
     tags: List[str] = []

@@ -12,6 +12,8 @@ class TagCreate(TagBase):
 
 class TagResponse(TagBase):
     id: str
+    created_by: str | None = None
+    created_by_username: str | None = None
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

@@ -30,8 +30,11 @@ class UserService:
     def get_user_by_api_key(self, api_key: str) -> Optional[User]:
         return self.db.query(User).filter(User.api_key == api_key, User.is_active == True).first()
 
-    def list_users(self, skip: int = 0, limit: int = 100) -> List[User]:
-        return self.db.query(User).filter(User.is_active == True).offset(skip).limit(limit).all()
+    def list_users(self, skip: int = 0, limit: int = 100, include_inactive: bool = False) -> List[User]:
+        query = self.db.query(User)
+        if not include_inactive:
+            query = query.filter(User.is_active == True)
+        return query.offset(skip).limit(limit).all()
 
     def update_user(self, user_id: str, user_data: UserUpdate) -> Optional[User]:
         user = self.get_user_by_id(user_id)
@@ -59,6 +62,7 @@ class UserService:
         user = User(
             username=user_data.username,
             role=user_data.role,
+            api_key=secrets.token_hex(32),
             password_hash=auth_service.hash_password(password)
         )
         self.db.add(user)

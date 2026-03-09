@@ -1,10 +1,11 @@
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, Request
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.schemas.auth import LoginRequest, TokenResponse, UserResponse
 from app.schemas.user import UserCreate
 from app.services.auth_service import AuthService
 from app.services.user_service import UserService
+from app.services.log_service import LogService, LogAction
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -12,6 +13,7 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 @router.post("/login", response_model=TokenResponse)
 async def login(
     data: LoginRequest,
+    request: Request,
     db: Session = Depends(get_db)
 ):
     auth_service = AuthService(db)
@@ -24,6 +26,23 @@ async def login(
         username=user.username,
         role=user.role
     )
+
+    # Log successful login
+    try:
+        log_service = LogService(db)
+        client_ip = request.client.host if request.client else None
+        log_service.log(
+            user_id=str(user.id),
+            username=user.username,
+            action=LogAction.LOGIN,
+            resource_type="user",
+            resource_id=str(user.id),
+            resource_name=user.username,
+            details="User logged in successfully",
+            ip_address=client_ip
+        )
+    except Exception:
+        pass  # Don't fail login if logging fails
 
     return TokenResponse(
         access_token=access_token,
@@ -43,6 +62,7 @@ async def login(
 async def register(
     data: UserCreate,
     password: str,
+    request: Request,
     db: Session = Depends(get_db)
 ):
     service = UserService(db)
@@ -51,6 +71,24 @@ async def register(
         raise HTTPException(status_code=400, detail="Username already exists")
 
     user = service.create_user_with_password(data, password)
+
+    # Log user registration
+    try:
+        log_service = LogService(db)
+        client_ip = request.client.host if request.client else None
+        log_service.log(
+            user_id=str(user.id),
+            username=user.username,
+            action=LogAction.CREATE_USER,
+            resource_type="user",
+            resource_id=str(user.id),
+            resource_name=user.username,
+            details=f"User registered with role: {user.role}",
+            ip_address=client_ip
+        )
+    except Exception:
+        pass  # Don't fail registration if logging fails
+
     return UserResponse(
         id=str(user.id),
         username=user.username,

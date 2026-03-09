@@ -25,7 +25,7 @@ export const packetsApi = {
     return response.data;
   },
   addTag: async (packetId: string, tagId: string) => {
-    const response = await api.post(`/packets/${packetId}/tags`, { tag_id: tagId });
+    const response = await api.post(`/packets/${packetId}/tags?tag_id=${tagId}`);
     return response.data;
   },
   removeTag: async (packetId: string, tagId: string) => {

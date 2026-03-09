@@ -1,9 +1,12 @@
 from typing import Optional, List
 from datetime import datetime
-from fastapi import APIRouter, HTTPException, UploadFile, File, Query, Depends, Path
+from fastapi import APIRouter, HTTPException, UploadFile, File, Query, Path, Depends, Request
 from fastapi.responses import FileResponse
 from app.api.deps import db_dependency, CurrentUser
+from app.models.packet import Packet, PacketTag
+from app.models.tag import Tag
 from app.services.packet_service import PacketService
+from app.services.log_service import LogService, LogAction
 from app.schemas.packet import PacketResponse, PacketUpdate, PacketListResponse
 from app.utils.permissions import Action, check_permission, get_role_from_string
 
@@ -15,6 +18,7 @@ MAX_FILE_SIZE = 10 * 1024 * 1024 * 1024  # 10GB
 
 @router.post("/upload", response_model=PacketResponse)
 async def upload_packet(
+    request: Request,
     file: UploadFile = File(...),
     description: Optional[str] = None,
     db: db_dependency = None,
@@ -43,6 +47,23 @@ async def upload_packet(
         uploaded_by=str(current_user.id)
     )
 
+    # Log upload
+    try:
+        log_service = LogService(db)
+        client_ip = request.client.host if request.client else None
+        log_service.log(
+            user_id=str(current_user.id),
+            username=current_user.username,
+            action=LogAction.UPLOAD_PACKET,
+            resource_type="packet",
+            resource_id=str(packet.id),
+            resource_name=packet.filename,
+            details=f"Uploaded packet: {packet.filename} ({file_size} bytes)",
+            ip_address=client_ip
+        )
+    except Exception:
+        pass
+
     return PacketResponse(
         id=str(packet.id),
         filename=packet.filename,
@@ -50,6 +71,7 @@ async def upload_packet(
         checksum=packet.checksum,
         description=packet.description,
         uploaded_by=str(packet.uploaded_by) if packet.uploaded_by else None,
+        uploaded_by_username=current_user.username,
         created_at=packet.created_at,
         updated_at=packet.updated_at,
         tags=[]
@@ -83,6 +105,12 @@ async def list_packets(
     items = []
     for p in packets:
         p_tags = service.get_packet_tags(str(p.id))
+        uploaded_by_username = None
+        if p.uploaded_by:
+            from app.models.user import User
+            user = db.query(User).filter(User.id == p.uploaded_by).first()
+            if user:
+                uploaded_by_username = user.username
         items.append(PacketResponse(
             id=str(p.id),
             filename=p.filename,
@@ -90,6 +118,7 @@ async def list_packets(
             checksum=p.checksum,
             description=p.description,
             uploaded_by=str(p.uploaded_by) if p.uploaded_by else None,
+            uploaded_by_username=uploaded_by_username,
             created_at=p.created_at,
             updated_at=p.updated_at,
             tags=p_tags
@@ -114,6 +143,12 @@ async def get_packet(
         raise HTTPException(status_code=404, detail="Packet not found")
 
     p_tags = service.get_packet_tags(packet_id)
+    uploaded_by_username = None
+    if packet.uploaded_by:
+        from app.models.user import User
+        user = db.query(User).filter(User.id == packet.uploaded_by).first()
+        if user:
+            uploaded_by_username = user.username
     return PacketResponse(
         id=str(packet.id),
         filename=packet.filename,
@@ -121,6 +156,7 @@ async def get_packet(
         checksum=packet.checksum,
         description=packet.description,
         uploaded_by=str(packet.uploaded_by) if packet.uploaded_by else None,
+        uploaded_by_username=uploaded_by_username,
         created_at=packet.created_at,
         updated_at=packet.updated_at,
         tags=p_tags
@@ -129,6 +165,7 @@ async def get_packet(
 
 @router.get("/{packet_id}/download")
 async def download_packet(
+    request: Request,
     packet_id: str = Path(...),
     db: db_dependency = None,
     current_user: CurrentUser = None
@@ -141,6 +178,23 @@ async def download_packet(
     packet = service.get_packet_by_id(packet_id)
     if not packet:
         raise HTTPException(status_code=404, detail="Packet not found")
+
+    # Log download
+    try:
+        log_service = LogService(db)
+        client_ip = request.client.host if request.client else None
+        log_service.log(
+            user_id=str(current_user.id),
+            username=current_user.username,
+            action=LogAction.DOWNLOAD_PACKET,
+            resource_type="packet",
+            resource_id=str(packet.id),
+            resource_name=packet.filename,
+            details=f"Downloaded packet: {packet.filename}",
+            ip_address=client_ip
+        )
+    except Exception:
+        pass
 
     return FileResponse(
         path=packet.filepath,
@@ -181,6 +235,7 @@ async def update_packet(
 
 @router.delete("/{packet_id}")
 async def delete_packet(
+    request: Request,
     packet_id: str = Path(...),
     db: db_dependency = None,
     current_user: CurrentUser = None
@@ -190,14 +245,38 @@ async def delete_packet(
         raise HTTPException(status_code=403, detail="Not authorized to delete packet")
 
     service = PacketService(db)
+    packet = service.get_packet_by_id(packet_id)
+    if not packet:
+        raise HTTPException(status_code=404, detail="Packet not found")
+
+    packet_name = packet.filename
     success = service.soft_delete_packet(packet_id)
     if not success:
         raise HTTPException(status_code=404, detail="Packet not found")
+
+    # Log deletion
+    try:
+        log_service = LogService(db)
+        client_ip = request.client.host if request.client else None
+        log_service.log(
+            user_id=str(current_user.id),
+            username=current_user.username,
+            action=LogAction.DELETE_PACKET,
+            resource_type="packet",
+            resource_id=str(packet_id),
+            resource_name=packet_name,
+            details=f"Deleted packet: {packet_name}",
+            ip_address=client_ip
+        )
+    except Exception:
+        pass
+
     return {"message": "Packet deleted"}
 
 
 @router.post("/{packet_id}/tags")
 async def add_tag_to_packet(
+    request: Request,
     packet_id: str = Path(...),
     tag_id: str = Query(...),
     db: db_dependency = None,
@@ -208,14 +287,41 @@ async def add_tag_to_packet(
         raise HTTPException(status_code=403, detail="Not authorized to tag packet")
 
     service = PacketService(db)
+    packet = service.get_packet_by_id(packet_id)
+    if not packet:
+        raise HTTPException(status_code=404, detail="Packet not found")
+
+    tag = service.db.query(Tag).filter(Tag.id == tag_id).first()
+    if not tag:
+        raise HTTPException(status_code=404, detail="Tag not found")
+
     success = service.add_tag_to_packet(packet_id, tag_id)
     if not success:
         raise HTTPException(status_code=404, detail="Packet or tag not found")
+
+    # Log tag addition
+    try:
+        log_service = LogService(db)
+        client_ip = request.client.host if request.client else None
+        log_service.log(
+            user_id=str(current_user.id),
+            username=current_user.username,
+            action=LogAction.ADD_TAG_TO_PACKET,
+            resource_type="packet",
+            resource_id=str(packet_id),
+            resource_name=packet.filename,
+            details=f"Added tag '{tag.name}' to packet '{packet.filename}'",
+            ip_address=client_ip
+        )
+    except Exception:
+        pass
+
     return {"message": "Tag added to packet"}
 
 
 @router.delete("/{packet_id}/tags/{tag_id}")
 async def remove_tag_from_packet(
+    request: Request,
     packet_id: str = Path(...),
     tag_id: str = Path(...),
     db: db_dependency = None,
@@ -226,9 +332,34 @@ async def remove_tag_from_packet(
         raise HTTPException(status_code=403, detail="Not authorized to untag packet")
 
     service = PacketService(db)
+    packet = service.get_packet_by_id(packet_id)
+    if not packet:
+        raise HTTPException(status_code=404, detail="Packet not found")
+
+    tag = service.db.query(Tag).filter(Tag.id == tag_id).first()
+    tag_name = tag.name if tag else "unknown"
+
     success = service.remove_tag_from_packet(packet_id, tag_id)
     if not success:
         raise HTTPException(status_code=404, detail="Packet-tag association not found")
+
+    # Log tag removal
+    try:
+        log_service = LogService(db)
+        client_ip = request.client.host if request.client else None
+        log_service.log(
+            user_id=str(current_user.id),
+            username=current_user.username,
+            action=LogAction.REMOVE_TAG_FROM_PACKET,
+            resource_type="packet",
+            resource_id=str(packet_id),
+            resource_name=packet.filename,
+            details=f"Removed tag '{tag_name}' from packet '{packet.filename}'",
+            ip_address=client_ip
+        )
+    except Exception:
+        pass
+
     return {"message": "Tag removed from packet"}
 
 

@@ -6,6 +6,7 @@ export interface User {
   role: UserRole;
   created_at: string;
   is_active: boolean;
+  api_key?: string;
 }
 
 export interface LoginRequest {
@@ -26,15 +27,35 @@ export interface Packet {
   file_size: number;
   checksum: string;
   description?: string;
-  uploaded_by: string;
+  uploaded_by: string | null;
+  uploaded_by_username: string | null;
   created_at: string;
   updated_at: string;
   deleted_at?: string;
+  tags: string[];
 }
 
 export interface Tag {
   id: string;
   name: string;
+  created_by: string | null;
+  created_by_username: string | null;
+  created_at: string;
+}
+
+export interface ProtocolStat {
+  protocol: string;
+  count: number;
+  percentage: number;
+}
+
+export interface OperationLog {
+  id: string;
+  username: string;
+  action: string;
+  resource_type: string;
+  resource_name: string | null;
+  details: string | null;
   created_at: string;
 }
 
@@ -54,6 +75,8 @@ export interface Stats {
     name: string;
     usage_count: number;
   }>;
+  protocol_stats: ProtocolStat[];
+  operation_logs: OperationLog[];
 }
 
 export interface PaginatedResponse<T> {

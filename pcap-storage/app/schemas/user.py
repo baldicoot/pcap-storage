@@ -9,6 +9,7 @@ class UserBase(BaseModel):
 
 class UserCreate(UserBase):
     role: str = Field(default="user")
+    password: Optional[str] = Field(None, min_length=1)
 
 
 class UserUpdate(BaseModel):
