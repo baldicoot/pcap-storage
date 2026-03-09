@@ -32,6 +32,7 @@ async def login(
             id=str(user.id),
             username=user.username,
             role=user.role,
+            api_key=user.api_key or "",
             created_at=user.created_at,
             is_active=user.is_active
         )
