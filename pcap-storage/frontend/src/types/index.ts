@@ -30,6 +30,7 @@ export interface Packet {
   description?: string;
   uploaded_by: string | null;
   uploaded_by_username: string | null;
+  uploaded_by_role: string | null;
   created_at: string;
   updated_at: string;
   deleted_at?: string;

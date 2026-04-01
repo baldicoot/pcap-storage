@@ -76,6 +76,7 @@ async def upload_packet(
         description=packet.description,
         uploaded_by=str(packet.uploaded_by) if packet.uploaded_by else None,
         uploaded_by_username=current_user.username,
+        uploaded_by_role=current_user.role,
         created_at=packet.created_at,
         updated_at=packet.updated_at,
         tags=[],
@@ -113,11 +114,13 @@ async def list_packets(
     for p in packets:
         p_tags = service.get_packet_tags(str(p.id))
         uploaded_by_username = None
+        uploaded_by_role = None
         if p.uploaded_by:
             from app.models.user import User
             user = db.query(User).filter(User.id == p.uploaded_by).first()
             if user:
                 uploaded_by_username = user.username
+                uploaded_by_role = user.role
         items.append(PacketResponse(
             id=str(p.id),
             filename=p.filename,
@@ -126,6 +129,7 @@ async def list_packets(
             description=p.description,
             uploaded_by=str(p.uploaded_by) if p.uploaded_by else None,
             uploaded_by_username=uploaded_by_username,
+            uploaded_by_role=uploaded_by_role,
             created_at=p.created_at,
             updated_at=p.updated_at,
             tags=p_tags
@@ -151,11 +155,13 @@ async def get_packet(
 
     p_tags = service.get_packet_tags(packet_id)
     uploaded_by_username = None
+    uploaded_by_role = None
     if packet.uploaded_by:
         from app.models.user import User
         user = db.query(User).filter(User.id == packet.uploaded_by).first()
         if user:
             uploaded_by_username = user.username
+            uploaded_by_role = user.role
     return PacketResponse(
         id=str(packet.id),
         filename=packet.filename,
@@ -164,6 +170,7 @@ async def get_packet(
         description=packet.description,
         uploaded_by=str(packet.uploaded_by) if packet.uploaded_by else None,
         uploaded_by_username=uploaded_by_username,
+        uploaded_by_role=uploaded_by_role,
         created_at=packet.created_at,
         updated_at=packet.updated_at,
         tags=p_tags
@@ -227,6 +234,14 @@ async def update_packet(
         raise HTTPException(status_code=404, detail="Packet not found")
 
     p_tags = service.get_packet_tags(packet_id)
+    uploaded_by_username = None
+    uploaded_by_role = None
+    if packet.uploaded_by:
+        from app.models.user import User
+        user = db.query(User).filter(User.id == packet.uploaded_by).first()
+        if user:
+            uploaded_by_username = user.username
+            uploaded_by_role = user.role
     return PacketResponse(
         id=str(packet.id),
         filename=packet.filename,
@@ -234,6 +249,8 @@ async def update_packet(
         checksum=packet.checksum,
         description=packet.description,
         uploaded_by=str(packet.uploaded_by) if packet.uploaded_by else None,
+        uploaded_by_username=uploaded_by_username,
+        uploaded_by_role=uploaded_by_role,
         created_at=packet.created_at,
         updated_at=packet.updated_at,
         tags=p_tags

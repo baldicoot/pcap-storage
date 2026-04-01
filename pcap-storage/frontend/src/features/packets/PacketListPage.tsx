@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog';
 import { Packet, Tag } from '@/types';
 import { useAuth } from '@/hooks/useAuth';
 import { hasPermission } from '@/lib/permissions';
+import { canDeletePacket } from '@/hooks/usePermission';
 import { cn } from '@/lib/utils';
 import {
   FileSearch, Download, Trash2, Tag as TagIcon, X, Search,
@@ -414,7 +415,7 @@ export function PacketListPage() {
                             <TagIcon className="w-4 h-4" />
                           </Button>
                         )}
-                        {canDelete && (
+                        {canDelete && user && canDeletePacket(packet.uploaded_by, packet.uploaded_by_role, user.id, user.role) && (
                           <Button
                             variant="ghost"
                             size="sm"
