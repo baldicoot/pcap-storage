@@ -9,14 +9,26 @@ import { Label } from '@/components/ui/label';
 import { useAuth } from '@/hooks/useAuth';
 import { hasPermission } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
+import { UserRole } from '@/types';
 import {
   Upload, FileSearch, Trash2, Tag as TagIcon, Plus,
   CloudUpload, FileText, Check, AlertCircle, Loader2
 } from 'lucide-react';
 
+function getAvailableRoles(userRole: UserRole): UserRole[] {
+  const roleHierarchy: Record<UserRole, UserRole[]> = {
+    admin: ['power_user', 'user', 'readonly'],
+    power_user: ['user', 'readonly'],
+    user: ['readonly'],
+    readonly: [],
+  };
+  return roleHierarchy[userRole] || [];
+}
+
 export function UploadPage() {
   const [file, setFile] = useState<File | null>(null);
   const [description, setDescription] = useState('');
+  const [hiddenFromRoles, setHiddenFromRoles] = useState<UserRole[]>([]);
   const [dragActive, setDragActive] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
@@ -42,12 +54,13 @@ export function UploadPage() {
   });
 
   const uploadMutation = useMutation({
-    mutationFn: (formData: FormData) => packetsApi.upload(formData),
+    mutationFn: (formData: FormData) => packetsApi.upload(formData, hiddenFromRoles),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['packets'] });
       queryClient.invalidateQueries({ queryKey: ['packets-recent'] });
       setFile(null);
       setDescription('');
+      setHiddenFromRoles([]);
       if (fileInputRef.current) fileInputRef.current.value = '';
     },
   });
@@ -222,6 +235,45 @@ export function UploadPage() {
                 )}
               />
             </div>
+
+            {/* Visibility Configuration */}
+            {user && user.role !== 'readonly' && (
+              <div className="space-y-2">
+                <Label className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                  可见性配置
+                </Label>
+                <p className="text-xs text-slate-500">
+                  选择哪些角色将无法查看此数据包
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {getAvailableRoles(user.role).map((role) => (
+                    <label
+                      key={role}
+                      className={cn(
+                        "inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border cursor-pointer transition-all",
+                        hiddenFromRoles.includes(role)
+                          ? "bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800 text-red-700 dark:text-red-400"
+                          : "bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-cyan-400"
+                      )}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={hiddenFromRoles.includes(role)}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setHiddenFromRoles([...hiddenFromRoles, role]);
+                          } else {
+                            setHiddenFromRoles(hiddenFromRoles.filter(r => r !== role));
+                          }
+                        }}
+                        className="sr-only"
+                      />
+                      {role === 'power_user' ? '高级用户' : role === 'user' ? '普通用户' : '只读用户'}
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Upload Button */}
             <Button

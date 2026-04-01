@@ -1,5 +1,5 @@
 import { api } from './client';
-import { Packet, PaginatedResponse } from '../types';
+import { Packet, PaginatedResponse, UserRole } from '../types';
 
 export const packetsApi = {
   list: async (params: { page?: number; page_size?: number; search?: string; tags?: string }) => {
@@ -10,9 +10,11 @@ export const packetsApi = {
     const response = await api.get<Packet>(`/packets/${id}`);
     return response.data;
   },
-  upload: async (formData: FormData) => {
+  upload: async (formData: FormData, hiddenFromRoles: UserRole[] = []) => {
+    const params = hiddenFromRoles.length > 0 ? { hidden_from_roles: hiddenFromRoles.join(',') } : {};
     const response = await api.post<Packet>('/packets/upload', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
+      params,
     });
     return response.data;
   },
