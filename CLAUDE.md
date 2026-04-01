@@ -1,126 +1,140 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+本文件为 Claude Code (claude.ai/code) 在此代码仓库中工作时提供指导。
 
-## Project Overview
+## 项目概述
 
-PCAP Storage System - a FastAPI backend with a React frontend for storing and managing network packet capture (PCAP) files.
+PCAP 存储系统 - 基于 FastAPI 后端和 React 前端，用于存储和管理网络数据包捕获（PCAP）文件。
 
-## Architecture
+## 项目架构
 
 ```
 pcap-storage/
-├── app/                    # FastAPI backend
-│   ├── api/v1/            # API routes (auth, packets, tags, users, stats)
-│   ├── models/             # SQLAlchemy models (User, Packet, Tag, OperationLog)
-│   ├── schemas/            # Pydantic request/response schemas
-│   ├── services/           # Business logic layer (AuthService, UserService, etc.)
-│   ├── utils/              # Utilities (permissions, etc.)
-│   ├── main.py             # FastAPI app entry point
-│   ├── config.py           # Settings using pydantic-settings
-│   └── database.py         # SQLAlchemy engine/session
-├── frontend/               # React + Vite + TypeScript frontend
+├── app/                    # FastAPI 后端
+│   ├── api/v1/            # API 路由（认证、数据包、标签、用户、统计）
+│   ├── models/             # SQLAlchemy 模型（User、Packet、Tag、OperationLog）
+│   ├── schemas/            # Pydantic 请求/响应 schema
+│   ├── services/           # 业务逻辑层（AuthService、UserService 等）
+│   ├── utils/              # 工具函数（权限等）
+│   ├── main.py             # FastAPI 应用入口
+│   ├── config.py           # 使用 pydantic-settings 的配置
+│   └── database.py         # SQLAlchemy 引擎/会话
+├── frontend/               # React + Vite + TypeScript 前端
 │   ├── src/
-│   │   ├── api/            # Axios API client with interceptors
-│   │   ├── components/     # Shared UI components
-│   │   ├── features/       # Feature-based pages (auth, packets, tags, users, stats)
-│   │   ├── hooks/          # Custom React hooks (useAuth)
-│   │   └── types/          # TypeScript type definitions
-│   └── vite.config.ts      # Vite config with /api proxy to backend
-├── alembic/                # Database migrations
-└── tests/                  # Backend tests
+│   │   ├── api/            # Axios API 客户端（带拦截器）
+│   │   ├── components/     # 共享 UI 组件
+│   │   ├── features/       # 功能页面（认证、数据包、标签、用户、统计）
+│   │   ├── hooks/          # 自定义 React Hooks（useAuth）
+│   │   └── types/          # TypeScript 类型定义
+│   └── vite.config.ts      # Vite 配置（/api 代理到后端）
+├── alembic/                # 数据库迁移
+├── scripts/                # 开发部署脚本
+└── tests/                  # 后端测试
 ```
 
-## Development Commands
+## 开发命令
 
-### Backend
+### 后端
 ```bash
-# Install dependencies
+# 安装依赖
 pip install -r requirements.txt
 
-# Start development server with hot reload
+# 启动开发服务器（热重载）
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
-# Run database migrations
+# 运行数据库迁移
 alembic upgrade head
-alembic current                    # Check current migration
-alembic history                   # View migration history
+alembic current                    # 查看当前迁移版本
+alembic history                   # 查看迁移历史
 
-# Run tests
+# 运行测试
 pytest tests/ -v
 ```
 
-### Frontend
+### 前端
 ```bash
 cd frontend
 npm install
 
-# Start development server (proxies /api to localhost:8000)
+# 启动开发服务器（/api 请求代理到 localhost:8000）
 npm run dev -- --host 0.0.0.0
 
-# Build for production
+# 生产环境构建
 npm run build
 
-# Preview production build
+# 预览生产构建
 npm run preview
 ```
 
-## Backend API Structure
+### 便捷脚本
+```bash
+# 安装前后端依赖并初始化数据库
+bash scripts/setup_backend.sh
+bash scripts/setup_frontend.sh
+
+# 启动开发服务器（同时运行前后端）
+bash scripts/dev.sh
+
+# 生产部署
+bash scripts/deploy.sh
+```
+
+## 后端 API 结构
 
 - Base URL: `/api/v1`
-- Auth: `POST /api/v1/auth/login`, `POST /api/v1/auth/register`
-- Packets: CRUD at `/api/v1/packets`, upload at `/api/v1/packets/upload`
-- Tags: CRUD at `/api/v1/tags`
-- Users: CRUD at `/api/v1/users`
-- Stats: `/api/v1/stats`
-- Health: `GET /health`
+- 认证: `POST /api/v1/auth/login`, `POST /api/v1/auth/register`
+- 数据包: `/api/v1/packets` 增删改查，上传 `POST /api/v1/packets/upload`
+- 标签: `/api/v1/tags` 增删改查
+- 用户: `/api/v1/users` 增删改查
+- 统计: `/api/v1/stats`
+- 健康检查: `GET /health`
 
-### Authentication
-JWT Bearer token authentication. Token is included in `Authorization: Bearer <token>` header.
-- Backend dependency: `CurrentUser` from `app.api.deps`
-- Frontend: Token stored in `localStorage.getItem('token')`, auto-added by axios interceptor
+### 认证方式
+JWT Bearer Token 认证。Token 放在 `Authorization: Bearer <token>` 请求头中。
+- 后端依赖：`CurrentUser`（来自 `app.api.deps`）
+- 前端：Token 存储在 `localStorage.getItem('token')`，由 axios 拦截器自动添加
 
-### Role-Based Access Control
-Roles defined in `app/utils/permissions.py`: `Role.ADMIN`, `Role.POWER_USER`, `Role.USER`, `Role.READONLY`
-- Use `check_permission()` for permission checking in endpoints
+### 基于角色的访问控制
+角色定义在 `app/utils/permissions.py`：`Role.ADMIN`、`Role.POWER_USER`、`Role.USER`、`Role.READONLY`
+- 使用 `check_permission()` 进行端点权限检查
 
-## Database
+## 数据库
 
-- Default: PostgreSQL via Unix socket `/var/run/postgresql`
-- Migrations managed by Alembic
-- Models use SQLAlchemy ORM with PostgreSQL UUID type
+- 默认：PostgreSQL，通过 Unix socket `/var/run/postgresql` 连接
+- 迁移由 Alembic 管理
+- 模型使用 SQLAlchemy ORM 和 PostgreSQL UUID 类型
 
-### Key Models
+### 核心模型
 - **User**: username, password_hash, api_key, role, is_active
 - **Packet**: filename, original_filename, protocol, size, uploaded_by, tags
 - **Tag**: name, created_by, created_at
 - **OperationLog**: user_id, username, action, resource_type, resource_id, resource_name, details, ip_address, created_at
 
-## Frontend API Client
+## 前端 API 客户端
 
-- Axios instance in `src/api/client.ts`
-- Base URL: `${VITE_API_URL}/api/v1` (defaults to relative path for dev proxy)
-- Dev server proxies `/api` requests to `http://localhost:8000`
+- Axios 实例位于 `src/api/client.ts`
+- Base URL: `${VITE_API_URL}/api/v1`（开发环境使用相对路径代理）
+- 开发服务器将 `/api` 请求代理到 `http://localhost:8000`
 
-## Frontend Pages
+## 前端页面
 
-- **LoginPage**: Split-screen login with JWT authentication
-- **StatsPage**: Dashboard with packet stats, protocol distribution, top tags, user contributions, operation logs
-- **PacketListPage**: Packet list with search, filtering, sorting, tag management
-- **PacketDetailPage**: Packet details with metadata and tags
-- **UploadPage**: Upload packets with tag assignment
-- **TagManagementPage**: Tag list with creator info, searchable and sortable
-- **UserManagementPage**: User CRUD with role management, enable/disable
+- **LoginPage**: 分屏登录界面，JWT 认证
+- **StatsPage**: 仪表盘，展示数据包统计、协议分布、热门标签、用户贡献、操作日志
+- **PacketListPage**: 数据包列表，支持搜索、筛选、排序、标签管理
+- **PacketDetailPage**: 数据包详情，展示元数据和标签
+- **UploadPage**: 上传数据包并分配标签
+- **TagManagementPage**: 标签列表，显示创建者信息，支持搜索和排序
+- **UserManagementPage**: 用户管理，角色管理、启用/禁用
 
-## CORS Configuration
+## CORS 配置
 
-Backend CORS is configured with specific origins (not `*`). Update `app/main.py` if adding new frontend origins.
+后端 CORS 配置了特定的来源（非 `*`）。如需添加新的前端来源，请修改 `app/main.py`。
 
-## Key Dependencies
+## 主要依赖
 
-- Backend: FastAPI, SQLAlchemy, Alembic, PostgreSQL, Pydantic, slowapi (rate limiting), bcrypt/passlib (password hashing)
-- Frontend: React 18, React Router 6, TanStack Query, Axios, TailwindCSS, Zod, Lucide icons
+- 后端：FastAPI、SQLAlchemy、Alembic、PostgreSQL、Pydantic、slowapi（限流）、bcrypt/passlib（密码哈希）
+- 前端：React 18、React Router 6、TanStack Query、Axios、TailwindCSS、Zod、Lucide icons
 
-## Current Date
+## 当前日期
 
-2026-03-09
+2026-04-01
