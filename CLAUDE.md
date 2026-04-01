@@ -32,6 +32,11 @@ pcap-storage/
 └── tests/                  # 后端测试
 ```
 
+### 架构决策
+- 重大决策需记录在ARCHITECTURE.md中，说明背景与权衡
+- 在多个方案中做选择时，需说明所选方案与替代方案的理由
+- 架构决策在实现前需经过设计评审
+
 ## 开发命令
 
 ### 后端
@@ -134,6 +139,19 @@ JWT Bearer Token 认证。Token 放在 `Authorization: Bearer <token>` 请求头
 
 - 后端：FastAPI、SQLAlchemy、Alembic、PostgreSQL、Pydantic、slowapi（限流）、bcrypt/passlib（密码哈希）
 - 前端：React 18、React Router 6、TanStack Query、Axios、TailwindCSS、Zod、Lucide icons
+
+## 开发规则
+
+### 权限与认证代码规则
+- 修改权限、认证或基于角色的访问控制代码后，必须运行集成测试
+- 在标记任务完成前，需针对每个角色（管理员、普通用户、只读用户）测试创建、更新、删除操作
+- 验证所有权限检查端到端可用，包括边缘情况（如删除自身账号）
+
+### 提交前检查清单
+- 在git commit前运行代码检查工具(`npm run lint` or `ruff check`)
+- 在git commit前运行类型检查器(`tsc --noEmit` or `mypy`)
+- 修改权限/认证代码后，确保所有测试通过
+- 代码修改后重启后端服务（检查是否有残留进程）
 
 ## 当前日期
 
