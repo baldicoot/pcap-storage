@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import func
 from app.models.packet import Packet, PacketTag
 from app.models.tag import Tag
+from app.models.packet_visibility import PacketVisibility
 from app.config import get_settings
 
 
@@ -14,6 +15,57 @@ class PacketService:
     def __init__(self, db: Session):
         self.db = db
         self.settings = get_settings()
+
+    def get_role_hierarchy(self) -> dict:
+        """角色层级: admin > power_user > user > readonly"""
+        return {"admin": 4, "power_user": 3, "user": 2, "readonly": 1}
+
+    def _get_uploader_role(self, uploader_id) -> str:
+        """获取上传者角色"""
+        if not uploader_id:
+            return "readonly"
+        from app.models.user import User
+        user = self.db.query(User).filter(User.id == uploader_id).first()
+        return user.role if user else "readonly"
+
+    def can_see_packet(self, uploader_id: str, uploader_role: str, viewer_id: str, viewer_role: str, hidden_from_roles: list) -> bool:
+        """判断 viewer 能否看到 uploader 上传的数据包"""
+        # 1. 自己上传的始终可见
+        if uploader_id == viewer_id:
+            return True
+
+        # 2. 如果有显式配置，覆盖默认规则
+        if hidden_from_roles:
+            return viewer_role not in hidden_from_roles
+
+        # 3. 使用层级默认规则
+        hierarchy = self.get_role_hierarchy()
+        return hierarchy.get(viewer_role, 0) >= hierarchy.get(uploader_role, 0)
+
+    def create_packet_visibility(self, packet_id: str, hidden_from_roles: list) -> "PacketVisibility":
+        """创建数据包可见性记录"""
+        visibility = PacketVisibility(
+            packet_id=packet_id,
+            hidden_from_roles=hidden_from_roles or []
+        )
+        self.db.add(visibility)
+        self.db.commit()
+        return visibility
+
+    def get_packet_visibility(self, packet_id: str) -> Optional["PacketVisibility"]:
+        """获取数据包可见性记录"""
+        return self.db.query(PacketVisibility).filter(PacketVisibility.packet_id == packet_id).first()
+
+    def update_packet_visibility(self, packet_id: str, hidden_from_roles: list) -> Optional["PacketVisibility"]:
+        """更新数据包可见性记录"""
+        visibility = self.get_packet_visibility(packet_id)
+        if not visibility:
+            visibility = PacketVisibility(packet_id=packet_id)
+            self.db.add(visibility)
+        visibility.hidden_from_roles = hidden_from_roles or []
+        self.db.commit()
+        self.db.refresh(visibility)
+        return visibility
 
     def save_file(self, file_content: bytes, original_filename: str) -> Tuple[str, int, str]:
         os.makedirs(self.settings.storage_path, exist_ok=True)
@@ -50,7 +102,9 @@ class PacketService:
     def list_packets(self, skip: int = 0, limit: int = 20,
                      tags: Optional[List[str]] = None,
                      start_date: Optional[datetime] = None,
-                     end_date: Optional[datetime] = None) -> Tuple[List[Packet], int]:
+                     end_date: Optional[datetime] = None,
+                     current_user_id: Optional[str] = None,
+                     current_user_role: Optional[str] = None) -> Tuple[List[Packet], int]:
         query = self.db.query(Packet).filter(Packet.deleted_at == None)
 
         if tags:
@@ -67,6 +121,38 @@ class PacketService:
             query = query.filter(Packet.created_at >= start_date)
         if end_date:
             query = query.filter(Packet.created_at <= end_date)
+
+        # Apply visibility filtering if current_user parameters are provided
+        if current_user_id is not None and current_user_role is not None:
+            # Get all visibilities in one query for efficiency
+            all_visibilities = {v.packet_id: v.hidden_from_roles for v in
+                                 self.db.query(PacketVisibility).all()}
+            hierarchy = self.get_role_hierarchy()
+
+            def can_view(packet: Packet) -> bool:
+                uploader_id = packet.uploaded_by
+                uploader_role = self._get_uploader_role(uploader_id)
+                viewer_id = current_user_id
+                viewer_role = current_user_role
+
+                # 1. 自己上传的始终可见
+                if uploader_id == viewer_id:
+                    return True
+
+                # 2. 如果有显式配置，覆盖默认规则
+                hidden_from_roles = all_visibilities.get(packet.id, [])
+                if hidden_from_roles:
+                    return viewer_role not in hidden_from_roles
+
+                # 3. 使用层级默认规则
+                return hierarchy.get(viewer_role, 0) >= hierarchy.get(uploader_role, 0)
+
+            # Filter packets by visibility
+            all_packets = query.order_by(Packet.created_at.desc()).all()
+            visible_packets = [p for p in all_packets if can_view(p)]
+            total = len(visible_packets)
+            packets = visible_packets[skip:skip + limit]
+            return packets, total
 
         total = query.count()
         packets = query.order_by(Packet.created_at.desc()).offset(skip).limit(limit).all()
