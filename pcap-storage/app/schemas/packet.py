@@ -25,8 +25,25 @@ class PacketResponse(PacketBase):
     created_at: datetime
     updated_at: datetime
     tags: List[str] = []
+    hidden_from_roles: List[str] = []
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class PacketVisibilitySchema(BaseModel):
+    packet_id: str
+    hidden_from_roles: List[str] = []
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class PacketVisibilityUpdate(BaseModel):
+    hidden_from_roles: List[str] = []
+
+
+class PacketUploadRequest(BaseModel):
+    description: Optional[str] = None
+    hidden_from_roles: List[str] = []
 
 
 class PacketListResponse(BaseModel):
