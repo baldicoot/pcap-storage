@@ -7,7 +7,7 @@ from app.models.packet import Packet, PacketTag
 from app.models.tag import Tag
 from app.services.packet_service import PacketService
 from app.services.log_service import LogService, LogAction
-from app.schemas.packet import PacketResponse, PacketUpdate, PacketListResponse
+from app.schemas.packet import PacketResponse, PacketUpdate, PacketListResponse, PacketVisibilitySchema, PacketVisibilityUpdate
 from app.utils.permissions import Action, check_permission, get_role_from_string
 
 router = APIRouter(prefix="/packets", tags=["packets"])
@@ -21,6 +21,7 @@ async def upload_packet(
     request: Request,
     file: UploadFile = File(...),
     description: Optional[str] = None,
+    hidden_from_roles: List[str] = Query(default=[]),
     db: db_dependency = None,
     current_user: CurrentUser = None
 ):
@@ -46,6 +47,9 @@ async def upload_packet(
         description=description,
         uploaded_by=str(current_user.id)
     )
+
+    # Create visibility record
+    service.create_packet_visibility(str(packet.id), hidden_from_roles)
 
     # Log upload
     try:
@@ -74,7 +78,8 @@ async def upload_packet(
         uploaded_by_username=current_user.username,
         created_at=packet.created_at,
         updated_at=packet.updated_at,
-        tags=[]
+        tags=[],
+        hidden_from_roles=hidden_from_roles
     )
 
 
@@ -99,7 +104,9 @@ async def list_packets(
         skip=skip, limit=page_size,
         tags=tag_list,
         start_date=start_date,
-        end_date=end_date
+        end_date=end_date,
+        current_user_id=str(current_user.id),
+        current_user_role=current_user.role
     )
 
     items = []
@@ -379,3 +386,61 @@ async def get_packet_tags(
         raise HTTPException(status_code=404, detail="Packet not found")
 
     return service.get_packet_tags(packet_id)
+
+
+@router.get("/{packet_id}/visibility", response_model=PacketVisibilitySchema)
+async def get_packet_visibility(
+    packet_id: str = Path(...),
+    db: db_dependency = None,
+    current_user: CurrentUser = None
+):
+    service = PacketService(db)
+    packet = service.get_packet_by_id(packet_id)
+    if not packet:
+        raise HTTPException(status_code=404, detail="Packet not found")
+
+    visibility = service.get_packet_visibility(packet_id)
+    hidden = visibility.hidden_from_roles if visibility else []
+
+    # Check if user can view this packet
+    user_role = get_role_from_string(current_user.role)
+    if not service.can_see_packet(
+        uploader_id=str(packet.uploaded_by) if packet.uploaded_by else "",
+        uploader_role=service._get_uploader_role(packet.uploaded_by),
+        viewer_id=str(current_user.id),
+        viewer_role=current_user.role,
+        hidden_from_roles=hidden
+    ):
+        raise HTTPException(status_code=403, detail="Not authorized to view this packet")
+
+    return PacketVisibilitySchema(
+        packet_id=packet_id,
+        hidden_from_roles=hidden
+    )
+
+
+@router.patch("/{packet_id}/visibility", response_model=PacketVisibilitySchema)
+async def update_packet_visibility(
+    packet_id: str = Path(...),
+    data: PacketVisibilityUpdate = None,
+    db: db_dependency = None,
+    current_user: CurrentUser = None
+):
+    service = PacketService(db)
+    packet = service.get_packet_by_id(packet_id)
+    if not packet:
+        raise HTTPException(status_code=404, detail="Packet not found")
+
+    # Permission check: only uploader or admin can modify
+    is_uploader = str(packet.uploaded_by) == str(current_user.id)
+    user_role = get_role_from_string(current_user.role)
+
+    if not is_uploader and not check_permission(user_role, Action.MANAGE_USERS):
+        raise HTTPException(status_code=403, detail="Not authorized to update visibility")
+
+    visibility = service.update_packet_visibility(packet_id, data.hidden_from_roles if data else [])
+
+    return PacketVisibilitySchema(
+        packet_id=packet_id,
+        hidden_from_roles=visibility.hidden_from_roles
+    )
