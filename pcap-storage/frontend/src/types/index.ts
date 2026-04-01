@@ -34,6 +34,17 @@ export interface Packet {
   updated_at: string;
   deleted_at?: string;
   tags: string[];
+  hidden_from_roles: UserRole[];
+}
+
+export interface PacketVisibility {
+  packet_id: string;
+  hidden_from_roles: UserRole[];
+}
+
+export interface PacketUploadRequest {
+  description?: string;
+  hidden_from_roles: UserRole[];
 }
 
 export interface Tag {
