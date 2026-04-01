@@ -27,6 +27,8 @@ class Packet(Base):
         CheckConstraint("file_size > 0 AND file_size <= 10737418240", name="chk_file_size"),
     )
 
+    visibility = relationship("PacketVisibility", back_populates="packet", uselist=False)
+
 
 class PacketTag(Base):
     __tablename__ = "packet_tags"
