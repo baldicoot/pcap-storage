@@ -4,6 +4,7 @@ import { packetsApi } from '@/api/packets';
 import { tagsApi } from '@/api/tags';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog';
 import { Packet, Tag } from '@/types';
 import { useAuth } from '@/hooks/useAuth';
 import { hasPermission } from '@/lib/permissions';
@@ -11,7 +12,7 @@ import { cn } from '@/lib/utils';
 import {
   FileSearch, Download, Trash2, Tag as TagIcon, X, Search,
   SortAsc, SortDesc, ArrowUpDown, Check, Filter,
-  Clock, User, FileText, Database, Plus
+  Clock, User, FileText, Database, Plus, AlertTriangle
 } from 'lucide-react';
 
 type SortField = 'created_at' | 'filename' | 'file_size';
@@ -27,6 +28,9 @@ export function PacketListPage() {
   const [selectedPacket, setSelectedPacket] = useState<Packet | null>(null);
   const [showTagModal, setShowTagModal] = useState(false);
   const [showFilter, setShowFilter] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [packetToDelete, setPacketToDelete] = useState<Packet | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const { user } = useAuth();
 
@@ -64,9 +68,28 @@ export function PacketListPage() {
     mutationFn: (id: string) => packetsApi.delete(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['packets'] });
+      queryClient.invalidateQueries({ queryKey: ['stats'] });
       setSelectedPackets([]);
+      setShowDeleteConfirm(false);
+      setPacketToDelete(null);
+      setDeleteError(null);
+    },
+    onError: (error: any) => {
+      setDeleteError(error.response?.data?.detail || '删除失败');
     },
   });
+
+  const handleDeleteClick = (packet: Packet) => {
+    setPacketToDelete(packet);
+    setDeleteError(null);
+    setShowDeleteConfirm(true);
+  };
+
+  const confirmDelete = () => {
+    if (packetToDelete) {
+      deleteMutation.mutate(packetToDelete.id);
+    }
+  };
 
   const handleSort = (field: SortField) => {
     if (sortField === field) {
@@ -395,7 +418,7 @@ export function PacketListPage() {
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() => deleteMutation.mutate(packet.id)}
+                            onClick={() => handleDeleteClick(packet)}
                             className="text-red-600 hover:text-red-700"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -573,6 +596,51 @@ export function PacketListPage() {
           </div>
         </div>
       )}
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
+        <DialogContent className="!p-0 overflow-hidden">
+          <div className="p-6">
+            <div className="flex items-start gap-4">
+              <div className="flex-shrink-0 w-12 h-12 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center">
+                <AlertTriangle className="w-6 h-6 text-red-600" />
+              </div>
+              <div className="flex-1">
+                <h3 className="text-lg font-semibold text-slate-900 dark:text-white">
+                  确认删除数据包
+                </h3>
+                <p className="mt-2 text-sm text-slate-500">
+                  确定要删除数据包 "<span className="font-medium text-slate-700 dark:text-slate-300">{packetToDelete?.filename}</span>" 吗？此操作无法撤销。
+                </p>
+                {deleteError && (
+                  <div className="mt-3 p-3 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
+                    <p className="text-sm text-red-600 dark:text-red-400">{deleteError}</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+          <DialogFooter className="px-6 py-4 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-700">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setShowDeleteConfirm(false);
+                setPacketToDelete(null);
+                setDeleteError(null);
+              }}
+            >
+              取消
+            </Button>
+            <Button
+              onClick={confirmDelete}
+              disabled={deleteMutation.isPending}
+              className="bg-red-600 hover:bg-red-700"
+            >
+              {deleteMutation.isPending ? '删除中...' : '确认删除'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

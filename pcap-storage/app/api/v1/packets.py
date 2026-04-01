@@ -256,6 +256,13 @@ async def delete_packet(
     if not packet:
         raise HTTPException(status_code=404, detail="Packet not found")
 
+    # 检查删除权限：只能删除自己上传的或比自己权限低的用户上传的数据包
+    is_uploader = str(packet.uploaded_by) == str(current_user.id)
+    if not is_uploader:
+        # 非上传者，检查角色层级
+        if not service.can_delete_packet_by_role(current_user.role, packet.uploaded_by):
+            raise HTTPException(status_code=403, detail="Not authorized to delete this packet")
+
     packet_name = packet.filename
     success = service.soft_delete_packet(packet_id)
     if not success:
