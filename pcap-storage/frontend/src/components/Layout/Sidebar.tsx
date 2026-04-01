@@ -18,7 +18,7 @@ import {
 const navigation = [
   { name: '数据统计', href: '/stats', icon: BarChart3, permission: 'view_stats' },
   { name: '数据包', href: '/packets', icon: FileSearch, permission: 'list_packets' },
-  { name: '标签', href: '/tags', icon: Tags, permission: 'create_tag' },
+  { name: '标签', href: '/tags', icon: Tags, permission: 'view_tags' },
   { name: '数据上传', href: '/packets/upload', icon: Upload, permission: 'upload_packet' },
   { name: '用户管理', href: '/users', icon: Users, permission: 'manage_users' },
 ];

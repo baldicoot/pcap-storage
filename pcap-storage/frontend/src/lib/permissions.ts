@@ -4,17 +4,18 @@ export const ROLE_PERMISSIONS: Record<UserRole, string[]> = {
   admin: [
     'upload_packet', 'download_packet', 'list_packets', 'view_packet_detail',
     'tag_packet', 'delete_packet', 'create_tag', 'delete_tag',
-    'manage_users', 'view_stats'
+    'manage_users', 'view_stats', 'view_tags'
   ],
   power_user: [
     'upload_packet', 'download_packet', 'list_packets', 'view_packet_detail',
-    'tag_packet', 'delete_packet', 'create_tag'
+    'tag_packet', 'delete_packet', 'create_tag', 'view_stats', 'view_tags'
   ],
   user: [
-    'upload_packet', 'download_packet', 'list_packets', 'view_packet_detail', 'tag_packet'
+    'upload_packet', 'download_packet', 'list_packets', 'view_packet_detail',
+    'tag_packet', 'view_stats', 'view_tags'
   ],
   readonly: [
-    'download_packet', 'list_packets', 'view_packet_detail'
+    'download_packet', 'list_packets', 'view_packet_detail', 'view_stats', 'view_tags'
   ],
 };
 
