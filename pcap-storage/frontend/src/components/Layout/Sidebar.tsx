@@ -135,8 +135,9 @@ export function Sidebar() {
         {/* Navigation */}
         <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
           {filteredNav.map((item) => {
+            const exactMatch = filteredNav.find((n) => location.pathname === n.href);
             const isActive = location.pathname === item.href ||
-              (item.href !== '/stats' && location.pathname.startsWith(item.href));
+              (!exactMatch && item.href !== '/stats' && location.pathname.startsWith(item.href));
 
             return (
               <Link

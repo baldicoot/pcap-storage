@@ -6,13 +6,15 @@ import { tagsApi } from '@/api/tags';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog';
 import { useAuth } from '@/hooks/useAuth';
 import { hasPermission } from '@/lib/permissions';
+import { canDeletePacket } from '@/hooks/usePermission';
 import { cn } from '@/lib/utils';
 import { UserRole } from '@/types';
 import {
   Upload, FileSearch, Trash2, Tag as TagIcon, Plus,
-  CloudUpload, FileText, Check, AlertCircle, Loader2
+  CloudUpload, FileText, Check, AlertCircle, Loader2, AlertTriangle
 } from 'lucide-react';
 
 function getAvailableRoles(userRole: UserRole): UserRole[] {
@@ -30,6 +32,9 @@ export function UploadPage() {
   const [description, setDescription] = useState('');
   const [hiddenFromRoles, setHiddenFromRoles] = useState<UserRole[]>([]);
   const [dragActive, setDragActive] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [packetToDelete, setPacketToDelete] = useState<{ id: string; filename: string } | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
   const { user } = useAuth();
@@ -70,8 +75,20 @@ export function UploadPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['packets'] });
       queryClient.invalidateQueries({ queryKey: ['packets-recent'] });
+      setShowDeleteConfirm(false);
+      setPacketToDelete(null);
+      setDeleteError(null);
+    },
+    onError: (error: any) => {
+      setDeleteError(error.response?.data?.detail || '删除失败');
     },
   });
+
+  const handleDeleteClick = (packet: { id: string; filename: string }) => {
+    setPacketToDelete(packet);
+    setDeleteError(null);
+    setShowDeleteConfirm(true);
+  };
 
   const createTagMutation = useMutation({
     mutationFn: (name: string) => tagsApi.create({ name }),
@@ -419,7 +436,7 @@ export function UploadPage() {
                   <div>
                     <div className="font-medium text-slate-900 dark:text-white text-sm">{packet.filename}</div>
                     <div className="text-xs text-slate-400">
-                      {formatSize(packet.file_size)} · {formatDate(packet.created_at)}
+                      {formatSize(packet.file_size)} · {packet.uploaded_by_username || '-'} · {formatDate(packet.created_at)}
                     </div>
                   </div>
                 </div>
@@ -432,11 +449,11 @@ export function UploadPage() {
                       {tag}
                     </span>
                   ))}
-                  {canDelete && (
+                  {canDelete && user && canDeletePacket(packet.uploaded_by, packet.uploaded_by_role, user.id, user.role) && (
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => deletePacketMutation.mutate(packet.id)}
+                      onClick={() => handleDeleteClick({ id: packet.id, filename: packet.filename })}
                       className="text-red-600 hover:text-red-700"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -453,6 +470,55 @@ export function UploadPage() {
           )}
         </div>
       </div>
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
+        <DialogContent className="!p-0 overflow-hidden">
+          <div className="p-6">
+            <div className="flex items-start gap-4">
+              <div className="flex-shrink-0 w-12 h-12 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center">
+                <AlertTriangle className="w-6 h-6 text-red-600" />
+              </div>
+              <div className="flex-1">
+                <h3 className="text-lg font-semibold text-slate-900 dark:text-white">
+                  确认删除数据包
+                </h3>
+                <p className="mt-2 text-sm text-slate-500">
+                  确定要删除数据包 &quot;<span className="font-medium text-slate-700 dark:text-slate-300">{packetToDelete?.filename}</span>&quot; 吗？此操作无法撤销。
+                </p>
+                {deleteError && (
+                  <div className="mt-3 p-3 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
+                    <p className="text-sm text-red-600 dark:text-red-400">{deleteError}</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+          <DialogFooter className="px-6 py-4 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-700">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setShowDeleteConfirm(false);
+                setPacketToDelete(null);
+                setDeleteError(null);
+              }}
+            >
+              取消
+            </Button>
+            <Button
+              onClick={() => {
+                if (packetToDelete) {
+                  deletePacketMutation.mutate(packetToDelete.id);
+                }
+              }}
+              disabled={deletePacketMutation.isPending}
+              className="bg-red-600 hover:bg-red-700"
+            >
+              {deletePacketMutation.isPending ? '删除中...' : '确认删除'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
