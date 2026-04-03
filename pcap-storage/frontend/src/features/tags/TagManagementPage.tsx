@@ -83,7 +83,7 @@ export function TagManagementPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">标签</h1>
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">标签列表</h1>
           <p className="text-sm text-slate-500 mt-1">浏览所有标签及其创建者</p>
         </div>
       </div>
