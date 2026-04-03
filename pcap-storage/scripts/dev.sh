@@ -8,6 +8,33 @@ PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 
 echo "=== Starting PCAP Storage Development Servers ==="
 
+# Function to check if storage path is writable
+check_storage_path() {
+    # Load .env file to get STORAGE_PATH
+    if [ -f "$PROJECT_DIR/.env" ]; then
+        STORAGE_PATH=$(grep "^STORAGE_PATH=" "$PROJECT_DIR/.env" | cut -d'=' -f2)
+    fi
+
+    # Default path if not found in .env
+    STORAGE_PATH=${STORAGE_PATH:-/data/pcaps}
+
+    # Check if directory exists
+    if [ ! -d "$STORAGE_PATH" ]; then
+        echo "ERROR: Storage path does not exist: $STORAGE_PATH"
+        echo "Please create the directory or check your STORAGE_PATH configuration in .env"
+        exit 1
+    fi
+
+    # Check if directory is writable
+    if [ ! -w "$STORAGE_PATH" ]; then
+        echo "ERROR: Storage path is not writable: $STORAGE_PATH"
+        echo "Please grant write permissions to the current user or change STORAGE_PATH in .env"
+        exit 1
+    fi
+
+    echo "Storage path check passed: $STORAGE_PATH"
+}
+
 # Function to cleanup on exit
 cleanup() {
     echo "Shutting down servers..."
@@ -20,6 +47,9 @@ cleanup() {
 }
 
 trap cleanup EXIT
+
+# Check storage path before starting
+check_storage_path
 
 # Start Backend (in virtual environment)
 cd "$PROJECT_DIR"
