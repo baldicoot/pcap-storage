@@ -1,6 +1,6 @@
 from typing import Optional, List
 from datetime import datetime
-from fastapi import APIRouter, HTTPException, UploadFile, File, Query, Path, Depends, Request
+from fastapi import APIRouter, HTTPException, UploadFile, File, Form, Query, Path, Depends, Request
 from fastapi.responses import FileResponse
 from app.api.deps import db_dependency, CurrentUser
 from app.models.packet import Packet, PacketTag
@@ -20,7 +20,7 @@ MAX_FILE_SIZE = 10 * 1024 * 1024 * 1024  # 10GB
 async def upload_packet(
     request: Request,
     file: UploadFile = File(...),
-    description: Optional[str] = None,
+    description: Optional[str] = Form(None),
     hidden_from_roles: List[str] = Query(default=[]),
     db: db_dependency = None,
     current_user: CurrentUser = None

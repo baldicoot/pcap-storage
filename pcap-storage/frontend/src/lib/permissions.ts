@@ -12,7 +12,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, string[]> = {
   ],
   user: [
     'upload_packet', 'download_packet', 'list_packets', 'view_packet_detail',
-    'tag_packet', 'view_stats', 'view_tags'
+    'tag_packet', 'delete_packet', 'view_stats', 'view_tags'
   ],
   readonly: [
     'download_packet', 'list_packets', 'view_packet_detail', 'view_stats', 'view_tags'

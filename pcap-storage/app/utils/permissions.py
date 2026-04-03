@@ -37,7 +37,7 @@ ROLE_PERMISSIONS: dict[Role, Set[Action]] = {
     },
     Role.USER: {
         Action.UPLOAD_PACKET, Action.DOWNLOAD_PACKET, Action.LIST_PACKETS,
-        Action.VIEW_PACKET_DETAIL, Action.TAG_PACKET, Action.VIEW_STATS
+        Action.VIEW_PACKET_DETAIL, Action.TAG_PACKET, Action.DELETE_PACKET, Action.VIEW_STATS
     },
     Role.READONLY: {
         Action.DOWNLOAD_PACKET, Action.LIST_PACKETS, Action.VIEW_PACKET_DETAIL, Action.VIEW_STATS

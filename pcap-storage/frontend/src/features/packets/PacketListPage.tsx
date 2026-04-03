@@ -207,7 +207,13 @@ export function PacketListPage() {
                 <Button
                   size="sm"
                   variant="destructive"
-                  onClick={() => selectedPackets.forEach(id => deleteMutation.mutate(id))}
+                  onClick={() => {
+                    const toDelete = filteredPackets
+                      .filter(p => selectedPackets.includes(p.id))
+                      .filter(p => user && canDeletePacket(p.uploaded_by, p.uploaded_by_role, user.id, user.role))
+                      .map(p => p.id);
+                    toDelete.forEach(id => deleteMutation.mutate(id));
+                  }}
                 >
                   <Trash2 className="w-4 h-4 mr-1" />
                   删除

@@ -3,15 +3,15 @@ import pytest
 
 def test_upload_packet_requires_auth(client):
     response = client.post("/api/v1/packets/upload")
-    assert response.status_code == 401
+    assert response.status_code == 403
 
 
 def test_list_packets_requires_auth(client):
     response = client.get("/api/v1/packets")
-    assert response.status_code == 401
+    assert response.status_code == 403
 
 
-def test_upload_with_auth(client, admin_user, tmp_path):
+def test_upload_with_auth(client, admin_user, admin_headers, tmp_path):
     from app.config import get_settings
     settings = get_settings()
     settings.storage_path = str(tmp_path)
@@ -21,7 +21,7 @@ def test_upload_with_auth(client, admin_user, tmp_path):
         "/api/v1/packets/upload",
         files={"file": ("test.pcap", file_content, "application/octet-stream")},
         data={"description": "test packet"},
-        headers={"X-API-Key": admin_user.api_key}
+        headers=admin_headers
     )
     assert response.status_code == 200
     data = response.json()
@@ -29,10 +29,10 @@ def test_upload_with_auth(client, admin_user, tmp_path):
     assert data["description"] == "test packet"
 
 
-def test_list_packets_with_auth(client, admin_user):
+def test_list_packets_with_auth(client, admin_headers):
     response = client.get(
         "/api/v1/packets",
-        headers={"X-API-Key": admin_user.api_key}
+        headers=admin_headers
     )
     assert response.status_code == 200
     data = response.json()

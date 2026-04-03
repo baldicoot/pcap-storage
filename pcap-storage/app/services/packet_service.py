@@ -54,9 +54,9 @@ class PacketService:
         deleter_level = hierarchy.get(deleter_role, 0)
         uploader_level = hierarchy.get(uploader_role, 0)
 
-        # 只有当删除者角色级别 >= 上传者角色级别时，才能删除
-        # 即：只能删除自己或比自己权限低的用户的数据包
-        return deleter_level >= uploader_level
+        # 只有当删除者角色级别 > 上传者角色级别时，才能删除
+        # 即：只能删除比自己权限低的用户的数据包（自己上传的在调用方单独判断）
+        return deleter_level > uploader_level
 
     def create_packet_visibility(self, packet_id: str, hidden_from_roles: list) -> "PacketVisibility":
         """创建数据包可见性记录"""
