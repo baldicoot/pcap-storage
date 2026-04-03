@@ -73,6 +73,11 @@ export function TagManagementPage() {
     });
   };
 
+  const formatShortDate = (dateStr: string) => {
+    const date = new Date(dateStr);
+    return `${String(date.getMonth() + 1).padStart(2, '0')}/${String(date.getDate()).padStart(2, '0')} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+  };
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -125,8 +130,8 @@ export function TagManagementPage() {
       </div>
 
       {/* Tags List */}
-      <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
+      <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-5">
+        <div className="flex items-center justify-between mb-4">
           <h2 className="font-semibold text-slate-900 dark:text-white">
             标签列表
             <span className="ml-2 text-sm font-normal text-slate-400">({tags?.length || 0})</span>
@@ -144,20 +149,12 @@ export function TagManagementPage() {
           </button>
         </div>
 
-        {/* Table Header */}
-        <div className="grid grid-cols-12 gap-4 px-5 py-3 bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-500 uppercase tracking-wider">
-          <div className="col-span-4">标签名称</div>
-          <div className="col-span-4">创建者</div>
-          <div className="col-span-3">创建时间</div>
-          <div className="col-span-1"></div>
-        </div>
-
-        {/* Table Body */}
-        <div className="divide-y divide-slate-200 dark:divide-slate-700">
+        {/* Flow Cards */}
+        <div className="flex flex-wrap content-start gap-4">
           {isLoading ? (
-            <div className="text-center py-12 text-slate-400">加载中...</div>
+            <div className="w-full text-center py-12 text-slate-400">加载中...</div>
           ) : sortedTags.length === 0 ? (
-            <div className="text-center py-12">
+            <div className="w-full text-center py-12">
               <TagIcon className="w-12 h-12 mx-auto mb-3 text-slate-300" />
               <p className="text-slate-400">
                 {searchName || searchUsername ? '未找到匹配的标签' : '暂无标签数据'}
@@ -167,39 +164,44 @@ export function TagManagementPage() {
             sortedTags.map((tag: Tag) => (
               <div
                 key={tag.id}
-                className="grid grid-cols-12 gap-4 px-5 py-4 items-center hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+                className="group relative w-[260px] rounded-xl bg-gradient-to-br from-cyan-50 to-blue-50 dark:from-cyan-900/20 dark:to-blue-900/20 border border-cyan-100 dark:border-cyan-800 p-4 hover:shadow-md transition-all"
               >
-                <div className="col-span-4">
-                  <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-gradient-to-r from-cyan-50 to-blue-50 dark:from-cyan-900/20 dark:to-blue-900/20 border border-cyan-100 dark:border-cyan-800">
-                    <TagIcon className="w-3 h-3 text-cyan-500" />
-                    <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{tag.name}</span>
-                  </div>
+                {/* Delete Button */}
+                {canDelete && user && canDeleteTag(tag.created_by, tag.created_by_role, user.id, user.role) && (
+                  <button
+                    onClick={() => handleDeleteClick({ id: tag.id, name: tag.name })}
+                    disabled={deleteMutation.isPending}
+                    className="absolute top-2 right-2 p-1.5 rounded-full opacity-0 group-hover:opacity-100 transition-all text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20"
+                    title="删除标签"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                )}
+
+                {/* Tag Name */}
+                <div className="flex items-center gap-2 mb-3">
+                  <TagIcon className="w-5 h-5 text-cyan-500" />
+                  <span className="text-lg font-semibold text-slate-800 dark:text-slate-200 truncate">
+                    {tag.name}
+                  </span>
                 </div>
-                <div className="col-span-4">
+
+                {/* Creator & Time */}
+                <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <div className="w-7 h-7 rounded-full bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center text-white text-xs font-medium">
+                    <div className="w-6 h-6 rounded-full bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center text-white text-xs font-medium">
                       {tag.created_by_username?.charAt(0).toUpperCase() || '?'}
                     </div>
-                    <span className="text-sm text-slate-600 dark:text-slate-400">
+                    <span className="text-xs text-slate-600 dark:text-slate-400 truncate max-w-[100px]">
                       {tag.created_by_username || '-'}
                     </span>
                   </div>
-                </div>
-                <div className="col-span-3 text-sm text-slate-500">
-                  {formatDate(tag.created_at)}
-                </div>
-                <div className="col-span-1 flex justify-end">
-                  {canDelete && user && canDeleteTag(tag.created_by, tag.created_by_role, user.id, user.role) && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => handleDeleteClick({ id: tag.id, name: tag.name })}
-                      disabled={deleteMutation.isPending}
-                      className="text-red-600 hover:text-red-700 hover:bg-red-50"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </Button>
-                  )}
+                  <span
+                    className="text-xs text-slate-400 whitespace-nowrap"
+                    title={formatDate(tag.created_at)}
+                  >
+                    {formatShortDate(tag.created_at)}
+                  </span>
                 </div>
               </div>
             ))
