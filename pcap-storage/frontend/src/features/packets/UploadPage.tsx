@@ -31,6 +31,7 @@ export function UploadPage() {
   const [file, setFile] = useState<File | null>(null);
   const [description, setDescription] = useState('');
   const [hiddenFromRoles, setHiddenFromRoles] = useState<UserRole[]>([]);
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [dragActive, setDragActive] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [packetToDelete, setPacketToDelete] = useState<{ id: string; filename: string } | null>(null);
@@ -59,13 +60,14 @@ export function UploadPage() {
   });
 
   const uploadMutation = useMutation({
-    mutationFn: (formData: FormData) => packetsApi.upload(formData, hiddenFromRoles),
+    mutationFn: (formData: FormData) => packetsApi.upload(formData, hiddenFromRoles, selectedTags),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['packets'] });
       queryClient.invalidateQueries({ queryKey: ['packets-recent'] });
       setFile(null);
       setDescription('');
       setHiddenFromRoles([]);
+      setSelectedTags([]);
       if (fileInputRef.current) fileInputRef.current.value = '';
     },
   });
@@ -252,6 +254,43 @@ export function UploadPage() {
                 )}
               />
             </div>
+
+            {/* Tags Selection */}
+            {tags && tags.length > 0 && (
+              <div className="space-y-2">
+                <Label className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                  标签
+                </Label>
+                <div className="flex flex-wrap gap-2">
+                  {tags.map((tag: { id: string; name: string }) => (
+                    <label
+                      key={tag.id}
+                      className={cn(
+                        "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border cursor-pointer transition-all text-sm",
+                        selectedTags.includes(tag.name)
+                          ? "bg-cyan-50 dark:bg-cyan-900/20 border-cyan-200 dark:border-cyan-800 text-cyan-700 dark:text-cyan-400"
+                          : "bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-cyan-400"
+                      )}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedTags.includes(tag.name)}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setSelectedTags([...selectedTags, tag.name]);
+                          } else {
+                            setSelectedTags(selectedTags.filter((t) => t !== tag.name));
+                          }
+                        }}
+                        className="sr-only"
+                      />
+                      {selectedTags.includes(tag.name) && <Check className="w-3.5 h-3.5" />}
+                      {tag.name}
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Visibility Configuration */}
             {user && user.role !== 'readonly' && (

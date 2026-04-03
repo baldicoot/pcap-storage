@@ -22,6 +22,7 @@ async def upload_packet(
     file: UploadFile = File(...),
     description: Optional[str] = Form(None),
     hidden_from_roles: List[str] = Query(default=[]),
+    tags: List[str] = Query(default=[]),
     db: db_dependency = None,
     current_user: CurrentUser = None
 ):
@@ -51,6 +52,16 @@ async def upload_packet(
     # Create visibility record
     service.create_packet_visibility(str(packet.id), hidden_from_roles)
 
+    # Add tags
+    applied_tags = []
+    if tags:
+        tag_records = db.query(Tag).filter(Tag.name.in_(tags)).all()
+        for tag in tag_records:
+            packet_tag = PacketTag(packet_id=str(packet.id), tag_id=str(tag.id))
+            db.add(packet_tag)
+            applied_tags.append(tag.name)
+        db.commit()
+
     # Log upload
     try:
         log_service = LogService(db)
@@ -79,7 +90,7 @@ async def upload_packet(
         uploaded_by_role=current_user.role,
         created_at=packet.created_at,
         updated_at=packet.updated_at,
-        tags=[],
+        tags=applied_tags,
         hidden_from_roles=hidden_from_roles
     )
 

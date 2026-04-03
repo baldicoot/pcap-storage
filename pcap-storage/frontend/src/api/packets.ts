@@ -10,8 +10,10 @@ export const packetsApi = {
     const response = await api.get<Packet>(`/packets/${id}`);
     return response.data;
   },
-  upload: async (formData: FormData, hiddenFromRoles: UserRole[] = []) => {
-    const params = hiddenFromRoles.length > 0 ? { hidden_from_roles: hiddenFromRoles.join(',') } : {};
+  upload: async (formData: FormData, hiddenFromRoles: UserRole[] = [], tags: string[] = []) => {
+    const params = new URLSearchParams();
+    hiddenFromRoles.forEach((r) => params.append('hidden_from_roles', r));
+    tags.forEach((t) => params.append('tags', t));
     const response = await api.post<Packet>('/packets/upload', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
       params,
