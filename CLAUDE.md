@@ -130,16 +130,20 @@ JWT Bearer Token 认证。Token 放在 `Authorization: Bearer <token>` 请求头
 - Axios 实例位于 `src/api/client.ts`
 - Base URL: `${VITE_API_URL}/api/v1`（开发环境使用相对路径代理）
 - 开发服务器将 `/api` 请求代理到 `http://localhost:8000`
+- **文件下载**：使用 `packetsApi.download()` 方法，通过 axios 获取 blob 并触发浏览器下载，确保携带 JWT Token
 
 ## 前端页面
 
 - **LoginPage**: 分屏登录界面，JWT 认证
 - **StatsPage**: 仪表盘，展示数据包统计、协议分布、热门标签、用户贡献、操作日志
-- **PacketListPage**: 数据包列表，支持搜索、筛选、排序、标签管理
-- **PacketDetailPage**: 数据包详情，展示元数据和标签
-- **UploadPage**: 上传数据包并分配标签/可见性，管理现有标签，显示最近上传记录
-- **TagManagementPage**: 标签列表，显示创建者信息，支持搜索、排序和删除（受权限控制）
+- **PacketListPage**: 数据列表，支持搜索、筛选、排序、批量下载、标签管理
+- **PacketDetailPage**: 数据详情，展示元数据和标签
+- **UploadPage**: 上传数据包并分配标签/可见性，标签选择使用下拉框（支持搜索、多选、折叠显示），管理现有标签，显示最近上传记录
+- **TagManagementPage**: 标签列表，流式卡片布局，显示创建者信息，支持搜索、排序和删除（受权限控制）
 - **UserManagementPage**: 用户管理，角色管理、启用/禁用
+
+### 侧边栏导航
+- 数据统计、数据列表、标签列表、数据上传、用户管理
 
 ## CORS 配置
 
@@ -170,3 +174,10 @@ JWT Bearer Token 认证。Token 放在 `Authorization: Bearer <token>` 请求头
 ## 当前日期
 
 2026-04-03
+
+## 最近更新
+
+- 标签管理：流式卡片布局，简化时间显示，悬停显示完整时间戳
+- 上传页面：标签选择改为下拉框（支持搜索、折叠显示）
+- 侧边栏导航：统一标题（数据统计、数据列表、标签列表、数据上传、用户管理）
+- 修复数据包下载认证问题（使用 axios blob 下载替代 window.open）
