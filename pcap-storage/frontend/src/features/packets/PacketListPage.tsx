@@ -148,7 +148,10 @@ export function PacketListPage() {
     // For batch download, we would need a zip endpoint
     // For now, download each selected packet
     for (const packetId of selectedPackets) {
-      window.open(`/api/v1/packets/${packetId}/download`, '_blank');
+      const packet = filteredPackets.find(p => p.id === packetId);
+      if (packet) {
+        await packetsApi.download(packetId, packet.filename);
+      }
     }
   };
 
@@ -404,7 +407,7 @@ export function PacketListPage() {
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() => window.open(`/api/v1/packets/${packet.id}/download`, '_blank')}
+                            onClick={() => packetsApi.download(packet.id, packet.filename)}
                           >
                             <Download className="w-4 h-4" />
                           </Button>
@@ -530,7 +533,7 @@ export function PacketListPage() {
             <div className="px-5 py-4 border-t border-slate-200 dark:border-slate-700 flex justify-end gap-2">
               {canDownload && (
                 <Button
-                  onClick={() => window.open(`/api/v1/packets/${selectedPacket.id}/download`, '_blank')}
+                  onClick={() => packetsApi.download(selectedPacket.id, selectedPacket.filename)}
                 >
                   <Download className="w-4 h-4 mr-2" />
                   下载

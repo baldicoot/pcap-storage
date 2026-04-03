@@ -36,4 +36,18 @@ export const packetsApi = {
     const response = await api.delete(`/packets/${packetId}/tags/${tagId}`);
     return response.data;
   },
+  download: async (packetId: string, filename: string) => {
+    const response = await api.get(`/packets/${packetId}/download`, {
+      responseType: 'blob',
+    });
+    const blob = new Blob([response.data]);
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.URL.revokeObjectURL(url);
+  },
 };
