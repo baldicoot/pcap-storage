@@ -20,5 +20,5 @@ class User(Base):
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        if not self.api_key and not self.password_hash:
+        if not self.api_key:
             self.api_key = secrets.token_hex(32)

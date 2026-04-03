@@ -20,7 +20,7 @@ class UserUpdate(BaseModel):
 class UserResponse(UserBase):
     id: str
     role: str
-    api_key: str
+    api_key: Optional[str] = None
     created_at: datetime
     is_active: bool
     last_login: Optional[datetime] = None
