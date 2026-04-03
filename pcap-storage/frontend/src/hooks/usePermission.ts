@@ -49,3 +49,12 @@ export function canDeletePacket(
   // 非自己上传时，检查角色层级：只能删除比自己权限低的用户上传的数据包
   return ROLE_HIERARCHY[viewerRole] > ROLE_HIERARCHY[uploaderRole];
 }
+
+export function canDeleteTag(
+  createdById: string | null,
+  createdByRole: string | null,
+  viewerId: string,
+  viewerRole: UserRole
+): boolean {
+  return canDeletePacket(createdById, createdByRole, viewerId, viewerRole);
+}

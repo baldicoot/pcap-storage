@@ -31,17 +31,20 @@ async def list_tags(
     result = []
     for t in tags:
         created_by_username = None
+        created_by_role = None
         if t.created_by:
             from app.models.user import User
             user = db.query(User).filter(User.id == t.created_by).first()
             if user:
                 created_by_username = user.username
+                created_by_role = user.role
 
         result.append(TagResponse(
             id=str(t.id),
             name=t.name,
             created_by=str(t.created_by) if t.created_by else None,
             created_by_username=created_by_username,
+            created_by_role=created_by_role,
             created_at=t.created_at
         ))
 
@@ -90,6 +93,7 @@ async def create_tag(
         name=tag.name,
         created_by=str(tag.created_by) if tag.created_by else None,
         created_by_username=current_user.username,
+        created_by_role=current_user.role,
         created_at=tag.created_at
     )
 
@@ -109,6 +113,17 @@ async def delete_tag(
     tag = service.get_tag_by_id(tag_id)
     if not tag:
         raise HTTPException(status_code=404, detail="Tag not found")
+
+    # 权限检查：自己创建的标签可直接删除；非自己创建时检查角色层级
+    is_creator = str(tag.created_by) == str(current_user.id)
+    if not is_creator:
+        hierarchy = {"admin": 4, "power_user": 3, "user": 2, "readonly": 1}
+        from app.models.user import User
+        creator = db.query(User).filter(User.id == tag.created_by).first()
+        creator_level = hierarchy.get(creator.role if creator else "readonly", 0)
+        deleter_level = hierarchy.get(current_user.role, 0)
+        if deleter_level <= creator_level:
+            raise HTTPException(status_code=403, detail="Not authorized to delete this tag")
 
     tag_name = tag.name
     success = service.delete_tag(tag_id)

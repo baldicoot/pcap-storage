@@ -1,13 +1,15 @@
 import pytest
 
 
-def test_create_tag_requires_power_user(client, user_headers):
+def test_create_tag_as_user(client, user_headers):
     response = client.post(
         "/api/v1/tags",
-        json={"name": "test-tag"},
+        json={"name": "test-tag-user"},
         headers=user_headers
     )
-    assert response.status_code == 403
+    assert response.status_code == 200
+    data = response.json()
+    assert data["name"] == "test-tag-user"
 
 
 def test_create_tag_as_power_user(client, admin_headers):

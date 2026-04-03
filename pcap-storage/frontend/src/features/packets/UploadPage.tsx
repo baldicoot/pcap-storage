@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog';
 import { useAuth } from '@/hooks/useAuth';
 import { hasPermission } from '@/lib/permissions';
-import { canDeletePacket } from '@/hooks/usePermission';
+import { canDeletePacket, canDeleteTag } from '@/hooks/usePermission';
 import { cn } from '@/lib/utils';
 import { UserRole } from '@/types';
 import {
@@ -43,6 +43,7 @@ export function UploadPage() {
 
   const canDelete = user && hasPermission(user.role, 'delete_packet');
   const canManageTags = user && hasPermission(user.role, 'create_tag');
+  const canDeleteTagPermission = user && hasPermission(user.role, 'delete_tag');
 
   const { data: recentPackets } = useQuery({
     queryKey: ['packets-recent'],
@@ -381,42 +382,44 @@ export function UploadPage() {
 
           <div className="p-5 space-y-5">
             {/* Create Tag */}
-            <div className="space-y-3">
-              <Label className="text-sm font-medium text-slate-700 dark:text-slate-300">创建新标签</Label>
-              <div className="flex gap-2">
-                <Input
-                  placeholder="输入标签名称"
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && (e.target as HTMLInputElement).value.trim()) {
-                      createTagMutation.mutate((e.target as HTMLInputElement).value.trim());
-                      (e.target as HTMLInputElement).value = '';
-                    }
-                  }}
-                  className="h-10"
-                />
-                <Button
-                  onClick={(e) => {
-                    const input = e.currentTarget.parentElement?.querySelector('input');
-                    if (input?.value.trim()) {
-                      createTagMutation.mutate(input.value.trim());
-                      input.value = '';
-                    }
-                  }}
-                  disabled={createTagMutation.isPending}
-                  className="h-10 px-4"
-                >
-                  <Plus className="w-4 h-4 mr-1" />
-                  创建
-                </Button>
+            {canManageTags && (
+              <div className="space-y-3">
+                <Label className="text-sm font-medium text-slate-700 dark:text-slate-300">创建新标签</Label>
+                <div className="flex gap-2">
+                  <Input
+                    placeholder="输入标签名称"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && (e.target as HTMLInputElement).value.trim()) {
+                        createTagMutation.mutate((e.target as HTMLInputElement).value.trim());
+                        (e.target as HTMLInputElement).value = '';
+                      }
+                    }}
+                    className="h-10"
+                  />
+                  <Button
+                    onClick={(e) => {
+                      const input = e.currentTarget.parentElement?.querySelector('input');
+                      if (input?.value.trim()) {
+                        createTagMutation.mutate(input.value.trim());
+                        input.value = '';
+                      }
+                    }}
+                    disabled={createTagMutation.isPending}
+                    className="h-10 px-4"
+                  >
+                    <Plus className="w-4 h-4 mr-1" />
+                    创建
+                  </Button>
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Tags List */}
             <div className="space-y-2">
               <div className="text-sm font-medium text-slate-500">现有标签 ({tags?.length || 0})</div>
               <div className="max-h-64 overflow-y-auto space-y-2">
                 {recentTags && recentTags.length > 0 ? (
-                  recentTags.map((tag: { id: string; name: string }) => (
+                  recentTags.map((tag) => (
                     <div
                       key={tag.id}
                       className="flex items-center justify-between p-3 rounded-lg bg-slate-50 dark:bg-slate-800/50"
@@ -425,11 +428,12 @@ export function UploadPage() {
                         <TagIcon className="w-4 h-4 text-cyan-500" />
                         <span className="text-sm text-slate-700 dark:text-slate-300">{tag.name}</span>
                       </div>
-                      {canManageTags && (
+                      {canDeleteTagPermission && user && canDeleteTag(tag.created_by, tag.created_by_role, user.id, user.role) && (
                         <Button
                           variant="ghost"
                           size="sm"
                           onClick={() => deleteTagMutation.mutate(tag.id)}
+                          disabled={deleteTagMutation.isPending}
                           className="text-red-600 hover:text-red-700 hover:bg-red-50"
                         >
                           <Trash2 className="w-4 h-4" />

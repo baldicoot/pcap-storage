@@ -1,13 +1,16 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { tagsApi } from '@/api/tags';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Tag } from '@/types';
 import { cn } from '@/lib/utils';
+import { useAuth } from '@/hooks/useAuth';
+import { hasPermission } from '@/lib/permissions';
+import { canDeleteTag } from '@/hooks/usePermission';
 import {
   Tag as TagIcon, Search, SortAsc, SortDesc,
-  Clock, User, X
+  Clock, User, X, Trash2
 } from 'lucide-react';
 
 type SortOrder = 'asc' | 'desc';
@@ -16,6 +19,9 @@ export function TagManagementPage() {
   const [searchName, setSearchName] = useState('');
   const [searchUsername, setSearchUsername] = useState('');
   const [sortOrder, setSortOrder] = useState<SortOrder>('desc');
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const canDelete = user && hasPermission(user.role, 'delete_tag');
 
   const { data: tags, isLoading } = useQuery({
     queryKey: ['tags', searchName, searchUsername],
@@ -23,6 +29,13 @@ export function TagManagementPage() {
       search: searchName || undefined,
       username: searchUsername || undefined
     }),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => tagsApi.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tags'] });
+    },
   });
 
   const handleSort = () => {
@@ -158,6 +171,19 @@ export function TagManagementPage() {
                 </div>
                 <div className="col-span-3 text-sm text-slate-500">
                   {formatDate(tag.created_at)}
+                </div>
+                <div className="col-span-1 flex justify-end">
+                  {canDelete && user && canDeleteTag(tag.created_by, tag.created_by_role, user.id, user.role) && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => deleteMutation.mutate(tag.id)}
+                      disabled={deleteMutation.isPending}
+                      className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  )}
                 </div>
               </div>
             ))

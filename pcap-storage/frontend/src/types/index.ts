@@ -53,6 +53,7 @@ export interface Tag {
   name: string;
   created_by: string | null;
   created_by_username: string | null;
+  created_by_role: string | null;
   created_at: string;
 }
 
