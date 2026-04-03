@@ -229,11 +229,11 @@ async def delete_user(
         raise HTTPException(status_code=404, detail="User not found")
 
     username = user.username
-    success = service.delete_user(user_id)
+    success = service.permanent_delete_user(user_id)
     if not success:
         raise HTTPException(status_code=404, detail="User not found")
 
-    # Log user deletion (soft delete - disabling)
+    # Log user deletion (physical deletion)
     try:
         log_service = LogService(db)
         client_ip = request.client.host if request.client else None

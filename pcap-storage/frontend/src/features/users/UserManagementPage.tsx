@@ -4,12 +4,13 @@ import { usersApi } from '@/api/users';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { User } from '@/types';
 import { useAuth } from '@/hooks/useAuth';
 import { cn } from '@/lib/utils';
 import {
   UserPlus, Trash2, Shield, ShieldOff, Search,
-  ChevronLeft, ChevronRight
+  ChevronLeft, ChevronRight, AlertTriangle
 } from 'lucide-react';
 
 const ROLES = [
@@ -24,6 +25,8 @@ export function UserManagementPage() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [showInactive, setShowInactive] = useState(false);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [userToDelete, setUserToDelete] = useState<{ id: string; username: string } | null>(null);
   const queryClient = useQueryClient();
   const { user: currentUser } = useAuth();
 
@@ -262,7 +265,10 @@ export function UserManagementPage() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={() => deleteMutation.mutate(user.id)}
+                          onClick={() => {
+                            setUserToDelete({ id: user.id, username: user.username });
+                            setShowDeleteDialog(true);
+                          }}
                           disabled={user.id === currentUser?.id || deleteMutation.isPending}
                           className="text-red-600 hover:text-red-700 hover:bg-red-50"
                         >
@@ -305,6 +311,51 @@ export function UserManagementPage() {
           </div>
         )}
       </div>
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="w-5 h-5 text-red-500" />
+              确认删除用户
+            </DialogTitle>
+          </DialogHeader>
+          <div className="px-6 py-4">
+            <p className="text-slate-600 dark:text-slate-300">
+              确定要删除用户 <span className="font-semibold">"{userToDelete?.username}"</span> 吗？
+            </p>
+            <p className="text-sm text-red-500 mt-2">
+              此操作不可恢复，用户的所有数据将被永久删除。
+            </p>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setShowDeleteDialog(false);
+                setUserToDelete(null);
+              }}
+            >
+              取消
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                if (userToDelete) {
+                  deleteMutation.mutate(userToDelete.id);
+                }
+                setShowDeleteDialog(false);
+                setUserToDelete(null);
+              }}
+              disabled={deleteMutation.isPending}
+              className="bg-red-600 hover:bg-red-700"
+            >
+              {deleteMutation.isPending ? '删除中...' : '确认删除'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

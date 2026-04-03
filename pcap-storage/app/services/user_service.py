@@ -56,6 +56,15 @@ class UserService:
         self.db.commit()
         return True
 
+    def permanent_delete_user(self, user_id: str) -> bool:
+        """物理删除用户"""
+        user = self.get_user_by_id(user_id)
+        if not user:
+            return False
+        self.db.delete(user)
+        self.db.commit()
+        return True
+
     def create_user_with_password(self, user_data: UserCreate, password: str) -> User:
         """创建用户并设置密码"""
         auth_service = AuthService(self.db)
