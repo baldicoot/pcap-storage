@@ -68,16 +68,18 @@ async def login(
 @router.post("/register", response_model=UserResponse)
 async def register(
     data: UserCreate,
-    password: str,
     request: Request,
     db: Session = Depends(get_db)
 ):
+    if not data.password:
+        raise HTTPException(status_code=400, detail="Password is required")
+
     service = UserService(db)
     existing = service.get_user_by_username(data.username)
     if existing:
         raise HTTPException(status_code=400, detail="Username already exists")
 
-    user = service.create_user_with_password(data, password)
+    user = service.create_user_with_password(data, data.password)
 
     # Log user registration
     try:
@@ -100,6 +102,7 @@ async def register(
         id=str(user.id),
         username=user.username,
         role=user.role,
+        api_key=user.api_key or "",
         created_at=user.created_at,
         is_active=user.is_active
     )

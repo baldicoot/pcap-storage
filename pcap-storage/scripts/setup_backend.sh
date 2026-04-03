@@ -27,4 +27,8 @@ pip install -r requirements.txt
 echo "Running database migrations..."
 alembic upgrade head
 
+# Initialize database and create default admin user
+echo "Initializing database..."
+python "$SCRIPT_DIR/init_db.py"
+
 echo "=== Backend setup complete ==="

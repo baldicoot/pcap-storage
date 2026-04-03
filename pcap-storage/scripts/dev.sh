@@ -35,14 +35,14 @@ BACKEND_PID=$!
 
 # Start Frontend
 cd "$PROJECT_DIR/frontend"
-echo "Starting Frontend server on http://0.0.0.0:5173 ..."
+echo "Starting Frontend server on http://0.0.0.0:3000 ..."
 npm run dev -- --host 0.0.0.0 &
 FRONTEND_PID=$!
 
 echo ""
 echo "=== Development servers running ==="
 echo "Backend:  http://localhost:8000"
-echo "Frontend: http://localhost:5173"
+echo "Frontend: http://localhost:3000"
 echo "API Docs: http://localhost:8000/docs"
 echo ""
 echo "Press Ctrl+C to stop all servers"
