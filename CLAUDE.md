@@ -88,7 +88,7 @@ bash scripts/deploy.sh
 
 - Base URL: `/api/v1`
 - 认证: `POST /api/v1/auth/login`, `POST /api/v1/auth/register`
-- 数据包: `/api/v1/packets` 增删改查，上传 `POST /api/v1/packets/upload`
+- 数据包: `/api/v1/packets` 增删改查，上传 `POST /api/v1/packets/upload`（支持同时指定标签 `tags` 和可见性 `hidden_from_roles`）
 - 标签: `/api/v1/tags` 增删改查
 - 用户: `/api/v1/users` 增删改查
 - 统计: `/api/v1/stats`
@@ -98,10 +98,19 @@ bash scripts/deploy.sh
 JWT Bearer Token 认证。Token 放在 `Authorization: Bearer <token>` 请求头中。
 - 后端依赖：`CurrentUser`（来自 `app.api.deps`）
 - 前端：Token 存储在 `localStorage.getItem('token')`，由 axios 拦截器自动添加
+- 测试：使用 `jwt.encode` 生成 Bearer Token 进行接口认证
 
 ### 基于角色的访问控制
 角色定义在 `app/utils/permissions.py`：`Role.ADMIN`、`Role.POWER_USER`、`Role.USER`、`Role.READONLY`
 - 使用 `check_permission()` 进行端点权限检查
+- **数据包删除/标签删除**：采用统一的角色层级规则
+  - 自己创建/上传的资源可直接删除
+  - 非自己创建/上传的资源，删除者角色级别必须 **严格大于** 创建者角色级别（禁止同级互删）
+- 当前各角色可操作范围：
+  - `admin`：全部操作（包括管理用户）
+  - `power_user`：上传、下载、管理标签、删除数据包/标签（不可删 admin 资源）、查看统计
+  - `user`：上传、下载、打标签、**创建/删除标签**、删除自己上传的数据包、查看统计
+  - `readonly`：仅查看、下载
 
 ## 数据库
 
@@ -112,6 +121,7 @@ JWT Bearer Token 认证。Token 放在 `Authorization: Bearer <token>` 请求头
 ### 核心模型
 - **User**: username, password_hash, api_key, role, is_active
 - **Packet**: filename, original_filename, protocol, size, uploaded_by, tags
+- **PacketVisibility**: packet_id, hidden_from_roles
 - **Tag**: name, created_by, created_at
 - **OperationLog**: user_id, username, action, resource_type, resource_id, resource_name, details, ip_address, created_at
 
@@ -127,8 +137,8 @@ JWT Bearer Token 认证。Token 放在 `Authorization: Bearer <token>` 请求头
 - **StatsPage**: 仪表盘，展示数据包统计、协议分布、热门标签、用户贡献、操作日志
 - **PacketListPage**: 数据包列表，支持搜索、筛选、排序、标签管理
 - **PacketDetailPage**: 数据包详情，展示元数据和标签
-- **UploadPage**: 上传数据包并分配标签
-- **TagManagementPage**: 标签列表，显示创建者信息，支持搜索和排序
+- **UploadPage**: 上传数据包并分配标签/可见性，管理现有标签，显示最近上传记录
+- **TagManagementPage**: 标签列表，显示创建者信息，支持搜索、排序和删除（受权限控制）
 - **UserManagementPage**: 用户管理，角色管理、启用/禁用
 
 ## CORS 配置
@@ -147,6 +157,10 @@ JWT Bearer Token 认证。Token 放在 `Authorization: Bearer <token>` 请求头
 - 在标记任务完成前，需针对每个角色（管理员、普通用户、只读用户）测试创建、更新、删除操作
 - 验证所有权限检查端到端可用，包括边缘情况（如删除自身账号）
 
+### 测试环境
+- 后端测试使用 PostgreSQL（`test_pcap_storage` 数据库），由 `tests/conftest.py` 在运行时自动创建
+- 不再使用 SQLite（与生产数据库一致，避免 UUID 类型兼容性问题）
+
 ### 提交前检查清单
 - 在git commit前运行代码检查工具(`npm run lint` or `ruff check`)
 - 在git commit前运行类型检查器(`tsc --noEmit` or `mypy`)
@@ -155,4 +169,4 @@ JWT Bearer Token 认证。Token 放在 `Authorization: Bearer <token>` 请求头
 
 ## 当前日期
 
-2026-04-01
+2026-04-03
