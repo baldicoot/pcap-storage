@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { packetsApi } from '@/api/packets';
@@ -6,6 +6,7 @@ import { tagsApi } from '@/api/tags';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog';
 import { useAuth } from '@/hooks/useAuth';
 import { hasPermission } from '@/lib/permissions';
@@ -14,7 +15,8 @@ import { cn } from '@/lib/utils';
 import { UserRole } from '@/types';
 import {
   Upload, FileSearch, Trash2, Tag as TagIcon, Plus,
-  CloudUpload, FileText, Check, AlertCircle, Loader2, AlertTriangle
+  CloudUpload, FileText, Check, AlertCircle, Loader2, AlertTriangle,
+  ChevronDown, X
 } from 'lucide-react';
 
 function getAvailableRoles(userRole: UserRole): UserRole[] {
@@ -36,7 +38,27 @@ export function UploadPage() {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [packetToDelete, setPacketToDelete] = useState<{ id: string; filename: string } | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [showDeleteTagConfirm, setShowDeleteTagConfirm] = useState(false);
+  const [tagToDelete, setTagToDelete] = useState<{ id: string; name: string } | null>(null);
+  const [tagDeleteError, setTagDeleteError] = useState<string | null>(null);
+  const [createTagError, setCreateTagError] = useState<string | null>(null);
+  const [tagDropdownOpen, setTagDropdownOpen] = useState(false);
+  const [tagSearch, setTagSearch] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const createTagInputRef = useRef<HTMLInputElement>(null);
+  const tagDropdownRef = useRef<HTMLDivElement>(null);
+
+  // Close tag dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (tagDropdownRef.current && !tagDropdownRef.current.contains(event.target as Node)) {
+        setTagDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -93,11 +115,22 @@ export function UploadPage() {
     setShowDeleteConfirm(true);
   };
 
+  const handleTagDeleteClick = (tag: { id: string; name: string }) => {
+    setTagToDelete(tag);
+    setTagDeleteError(null);
+    setShowDeleteTagConfirm(true);
+  };
+
   const createTagMutation = useMutation({
     mutationFn: (name: string) => tagsApi.create({ name }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tags'] });
       queryClient.invalidateQueries({ queryKey: ['tags-recent'] });
+      setCreateTagError(null);
+      if (createTagInputRef.current) createTagInputRef.current.value = '';
+    },
+    onError: (error: any) => {
+      setCreateTagError(error.response?.data?.detail || '创建失败');
     },
   });
 
@@ -106,6 +139,12 @@ export function UploadPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tags'] });
       queryClient.invalidateQueries({ queryKey: ['tags-recent'] });
+      setShowDeleteTagConfirm(false);
+      setTagToDelete(null);
+      setTagDeleteError(null);
+    },
+    onError: (error: any) => {
+      setTagDeleteError(error.response?.data?.detail || '删除失败');
     },
   });
 
@@ -257,41 +296,166 @@ export function UploadPage() {
             </div>
 
             {/* Tags Selection */}
-            {tags && tags.length > 0 && (
-              <div className="space-y-2">
-                <Label className="text-sm font-medium text-slate-700 dark:text-slate-300">
-                  标签
-                </Label>
-                <div className="flex flex-wrap gap-2">
-                  {tags.map((tag: { id: string; name: string }) => (
-                    <label
-                      key={tag.id}
-                      className={cn(
-                        "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border cursor-pointer transition-all text-sm",
-                        selectedTags.includes(tag.name)
-                          ? "bg-cyan-50 dark:bg-cyan-900/20 border-cyan-200 dark:border-cyan-800 text-cyan-700 dark:text-cyan-400"
-                          : "bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-cyan-400"
+            <div className="space-y-2" ref={tagDropdownRef}>
+              <Label className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                标签
+              </Label>
+              <div className="relative">
+                {/* Selected Tags Display */}
+                <button
+                  type="button"
+                  onClick={() => setTagDropdownOpen(!tagDropdownOpen)}
+                  className={cn(
+                    "w-full min-h-[40px] px-3 py-2 rounded-lg border bg-white dark:bg-slate-800",
+                    "border-slate-200 dark:border-slate-700",
+                    "hover:border-cyan-400 dark:hover:border-cyan-600",
+                    "focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-transparent",
+                    "transition-all text-left"
+                  )}
+                >
+                  {selectedTags.length === 0 ? (
+                    <span className="text-slate-400 text-sm">选择标签...</span>
+                  ) : (
+                    <div className="flex flex-wrap gap-1.5 items-center">
+                      {selectedTags.slice(0, 3).map((tagName) => (
+                        <Badge
+                          key={tagName}
+                          variant="secondary"
+                          className="bg-cyan-50 dark:bg-cyan-900/20 text-cyan-700 dark:text-cyan-400 border border-cyan-200 dark:border-cyan-800"
+                        >
+                          {tagName}
+                          <span
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedTags(selectedTags.filter((t) => t !== tagName));
+                            }}
+                            className="ml-1 cursor-pointer hover:text-red-500"
+                          >
+                            <X className="w-3 h-3 inline" />
+                          </span>
+                        </Badge>
+                      ))}
+                      {selectedTags.length > 3 && (
+                        <Badge variant="outline" className="text-slate-500">
+                          +{selectedTags.length - 3}
+                        </Badge>
                       )}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={selectedTags.includes(tag.name)}
-                        onChange={(e) => {
-                          if (e.target.checked) {
-                            setSelectedTags([...selectedTags, tag.name]);
-                          } else {
-                            setSelectedTags(selectedTags.filter((t) => t !== tag.name));
-                          }
-                        }}
-                        className="sr-only"
-                      />
-                      {selectedTags.includes(tag.name) && <Check className="w-3.5 h-3.5" />}
-                      {tag.name}
-                    </label>
-                  ))}
-                </div>
+                    </div>
+                  )}
+                </button>
+
+                {/* Dropdown Arrow */}
+                <ChevronDown
+                  className={cn(
+                    "absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 transition-transform",
+                    tagDropdownOpen && "rotate-180"
+                  )}
+                />
+
+                {/* Dropdown Panel */}
+                {tagDropdownOpen && (
+                  <div className="absolute z-50 w-full mt-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg shadow-lg max-h-[280px] overflow-hidden">
+                    {/* Search Input */}
+                    <div className="p-2 border-b border-slate-100 dark:border-slate-800">
+                      <div className="relative">
+                        <input
+                          type="text"
+                          placeholder="搜索标签..."
+                          value={tagSearch}
+                          onChange={(e) => setTagSearch(e.target.value)}
+                          className={cn(
+                            "w-full h-9 pl-9 pr-3 rounded-md text-sm",
+                            "bg-slate-50 dark:bg-slate-800",
+                            "border border-slate-200 dark:border-slate-700",
+                            "focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
+                          )}
+                          onClick={(e) => e.stopPropagation()}
+                        />
+                        <TagIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                      </div>
+                    </div>
+
+                    {/* Tag List */}
+                    <div className="max-h-[200px] overflow-y-auto p-1">
+                      {tags && tags.length > 0 ? (
+                        (() => {
+                          const filteredTags = tags.filter((t: { id: string; name: string }) =>
+                            t.name.toLowerCase().includes(tagSearch.toLowerCase())
+                          );
+                          const selectedFiltered = filteredTags.filter((t: { id: string; name: string }) =>
+                            selectedTags.includes(t.name)
+                          );
+                          const unselectedFiltered = filteredTags.filter((t: { id: string; name: string }) =>
+                            !selectedTags.includes(t.name)
+                          );
+
+                          return (
+                            <>
+                              {/* Selected Tags Section */}
+                              {selectedFiltered.length > 0 && (
+                                <div className="mb-1">
+                                  <div className="px-2 py-1 text-xs font-medium text-slate-400 uppercase">
+                                    已选择 ({selectedFiltered.length})
+                                  </div>
+                                  {selectedFiltered.map((tag: { id: string; name: string }) => (
+                                    <div
+                                      key={tag.id}
+                                      onClick={() => setSelectedTags(selectedTags.filter((t) => t !== tag.name))}
+                                      className={cn(
+                                        "flex items-center gap-2 px-2 py-1.5 rounded-md cursor-pointer",
+                                        "bg-cyan-50 dark:bg-cyan-900/20 text-cyan-700 dark:text-cyan-400"
+                                      )}
+                                    >
+                                      <Check className="w-4 h-4" />
+                                      <span className="text-sm flex-1">{tag.name}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+
+                              {/* Available Tags Section */}
+                              {unselectedFiltered.length > 0 && (
+                                <div>
+                                  {selectedFiltered.length > 0 && (
+                                    <div className="px-2 py-1 text-xs font-medium text-slate-400 uppercase">
+                                      可选择
+                                    </div>
+                                  )}
+                                  {unselectedFiltered.map((tag: { id: string; name: string }) => (
+                                    <div
+                                      key={tag.id}
+                                      onClick={() => setSelectedTags([...selectedTags, tag.name])}
+                                      className={cn(
+                                        "flex items-center gap-2 px-2 py-1.5 rounded-md cursor-pointer",
+                                        "hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300"
+                                      )}
+                                    >
+                                      <div className="w-4 h-4 rounded border border-slate-300 dark:border-slate-600" />
+                                      <span className="text-sm flex-1">{tag.name}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+
+                              {filteredTags.length === 0 && (
+                                <div className="text-center py-4 text-slate-400 text-sm">
+                                  未找到匹配的标签
+                                </div>
+                              )}
+                            </>
+                          );
+                        })()
+                      ) : (
+                        <div className="text-center py-4 text-slate-400 text-sm">
+                          <TagIcon className="w-8 h-8 mx-auto mb-2 opacity-50" />
+                          <p>暂无标签，请在右侧创建</p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
-            )}
+            </div>
 
             {/* Visibility Configuration */}
             {user && user.role !== 'readonly' && (
@@ -372,7 +536,7 @@ export function UploadPage() {
         </div>
 
         {/* Tags Management */}
-        <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 overflow-hidden">
+        <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 overflow-hidden flex flex-col h-full">
           <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-700">
             <h2 className="font-semibold text-slate-900 dark:text-white flex items-center gap-2">
               <TagIcon className="w-5 h-5 text-cyan-500" />
@@ -380,28 +544,26 @@ export function UploadPage() {
             </h2>
           </div>
 
-          <div className="p-5 space-y-5">
+          <div className="p-5 flex flex-col gap-5 flex-1 min-h-0">
             {/* Create Tag */}
             {canManageTags && (
               <div className="space-y-3">
                 <Label className="text-sm font-medium text-slate-700 dark:text-slate-300">创建新标签</Label>
                 <div className="flex gap-2">
                   <Input
+                    ref={createTagInputRef}
                     placeholder="输入标签名称"
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter' && (e.target as HTMLInputElement).value.trim()) {
-                        createTagMutation.mutate((e.target as HTMLInputElement).value.trim());
-                        (e.target as HTMLInputElement).value = '';
+                      if (e.key === 'Enter' && createTagInputRef.current?.value.trim()) {
+                        createTagMutation.mutate(createTagInputRef.current.value.trim());
                       }
                     }}
                     className="h-10"
                   />
                   <Button
-                    onClick={(e) => {
-                      const input = e.currentTarget.parentElement?.querySelector('input');
-                      if (input?.value.trim()) {
-                        createTagMutation.mutate(input.value.trim());
-                        input.value = '';
+                    onClick={() => {
+                      if (createTagInputRef.current?.value.trim()) {
+                        createTagMutation.mutate(createTagInputRef.current.value.trim());
                       }
                     }}
                     disabled={createTagMutation.isPending}
@@ -411,38 +573,41 @@ export function UploadPage() {
                     创建
                   </Button>
                 </div>
+                {createTagError && (
+                  <div className="text-sm text-red-600 dark:text-red-400">
+                    {createTagError}
+                  </div>
+                )}
               </div>
             )}
 
             {/* Tags List */}
-            <div className="space-y-2">
+            <div className="flex flex-col flex-1 min-h-0 gap-2">
               <div className="text-sm font-medium text-slate-500">现有标签 ({tags?.length || 0})</div>
-              <div className="max-h-64 overflow-y-auto space-y-2">
+              <div className="flex-1 min-h-0 overflow-y-auto flex flex-wrap content-start gap-2">
                 {recentTags && recentTags.length > 0 ? (
                   recentTags.map((tag) => (
                     <div
                       key={tag.id}
-                      className="flex items-center justify-between p-3 rounded-lg bg-slate-50 dark:bg-slate-800/50"
+                      className="group inline-flex items-center gap-1.5 pl-2.5 pr-1 py-1 rounded-md bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 hover:border-cyan-300 dark:hover:border-cyan-800 transition-colors"
                     >
-                      <div className="flex items-center gap-2">
-                        <TagIcon className="w-4 h-4 text-cyan-500" />
-                        <span className="text-sm text-slate-700 dark:text-slate-300">{tag.name}</span>
-                      </div>
+                      <TagIcon className="w-3 h-3 text-cyan-500" />
+                      <span className="text-sm text-slate-700 dark:text-slate-300">{tag.name}</span>
                       {canDeleteTagPermission && user && canDeleteTag(tag.created_by, tag.created_by_role, user.id, user.role) && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => deleteTagMutation.mutate(tag.id)}
+                        <button
+                          type="button"
+                          onClick={() => handleTagDeleteClick({ id: tag.id, name: tag.name })}
                           disabled={deleteTagMutation.isPending}
-                          className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                          className="ml-0.5 p-1 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                          title="删除标签"
                         >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
+                          <Trash2 className="w-3 h-3" />
+                        </button>
                       )}
                     </div>
                   ))
                 ) : (
-                  <div className="text-center py-8 text-slate-400">
+                  <div className="w-full text-center py-8 text-slate-400">
                     <TagIcon className="w-8 h-8 mx-auto mb-2 opacity-50" />
                     <p className="text-sm">暂无标签</p>
                   </div>
@@ -514,7 +679,7 @@ export function UploadPage() {
         </div>
       </div>
 
-      {/* Delete Confirmation Dialog */}
+      {/* Delete Packet Confirmation Dialog */}
       <Dialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
         <DialogContent className="!p-0 overflow-hidden">
           <div className="p-6">
@@ -558,6 +723,55 @@ export function UploadPage() {
               className="bg-red-600 hover:bg-red-700"
             >
               {deletePacketMutation.isPending ? '删除中...' : '确认删除'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Tag Confirmation Dialog */}
+      <Dialog open={showDeleteTagConfirm} onOpenChange={setShowDeleteTagConfirm}>
+        <DialogContent className="!p-0 overflow-hidden">
+          <div className="p-6">
+            <div className="flex items-start gap-4">
+              <div className="flex-shrink-0 w-12 h-12 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center">
+                <AlertTriangle className="w-6 h-6 text-red-600" />
+              </div>
+              <div className="flex-1">
+                <h3 className="text-lg font-semibold text-slate-900 dark:text-white">
+                  确认删除标签
+                </h3>
+                <p className="mt-2 text-sm text-slate-500">
+                  确定要删除标签 &quot;<span className="font-medium text-slate-700 dark:text-slate-300">{tagToDelete?.name}</span>&quot; 吗？此操作无法撤销。
+                </p>
+                {tagDeleteError && (
+                  <div className="mt-3 p-3 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
+                    <p className="text-sm text-red-600 dark:text-red-400">{tagDeleteError}</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+          <DialogFooter className="px-6 py-4 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-700">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setShowDeleteTagConfirm(false);
+                setTagToDelete(null);
+                setTagDeleteError(null);
+              }}
+            >
+              取消
+            </Button>
+            <Button
+              onClick={() => {
+                if (tagToDelete) {
+                  deleteTagMutation.mutate(tagToDelete.id);
+                }
+              }}
+              disabled={deleteTagMutation.isPending}
+              className="bg-red-600 hover:bg-red-700"
+            >
+              {deleteTagMutation.isPending ? '删除中...' : '确认删除'}
             </Button>
           </DialogFooter>
         </DialogContent>

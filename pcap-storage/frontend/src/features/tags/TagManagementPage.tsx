@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { tagsApi } from '@/api/tags';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog';
 import { Tag } from '@/types';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/hooks/useAuth';
@@ -10,7 +11,7 @@ import { hasPermission } from '@/lib/permissions';
 import { canDeleteTag } from '@/hooks/usePermission';
 import {
   Tag as TagIcon, Search, SortAsc, SortDesc,
-  Clock, User, X, Trash2
+  Clock, User, X, Trash2, AlertTriangle
 } from 'lucide-react';
 
 type SortOrder = 'asc' | 'desc';
@@ -19,6 +20,9 @@ export function TagManagementPage() {
   const [searchName, setSearchName] = useState('');
   const [searchUsername, setSearchUsername] = useState('');
   const [sortOrder, setSortOrder] = useState<SortOrder>('desc');
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [tagToDelete, setTagToDelete] = useState<{ id: string; name: string } | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const canDelete = user && hasPermission(user.role, 'delete_tag');
@@ -35,8 +39,20 @@ export function TagManagementPage() {
     mutationFn: (id: string) => tagsApi.delete(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tags'] });
+      setShowDeleteConfirm(false);
+      setTagToDelete(null);
+      setDeleteError(null);
+    },
+    onError: (error: any) => {
+      setDeleteError(error.response?.data?.detail || '删除失败');
     },
   });
+
+  const handleDeleteClick = (tag: { id: string; name: string }) => {
+    setTagToDelete(tag);
+    setDeleteError(null);
+    setShowDeleteConfirm(true);
+  };
 
   const handleSort = () => {
     setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
@@ -177,7 +193,7 @@ export function TagManagementPage() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => deleteMutation.mutate(tag.id)}
+                      onClick={() => handleDeleteClick({ id: tag.id, name: tag.name })}
                       disabled={deleteMutation.isPending}
                       className="text-red-600 hover:text-red-700 hover:bg-red-50"
                     >
@@ -190,6 +206,55 @@ export function TagManagementPage() {
           )}
         </div>
       </div>
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
+        <DialogContent className="!p-0 overflow-hidden">
+          <div className="p-6">
+            <div className="flex items-start gap-4">
+              <div className="flex-shrink-0 w-12 h-12 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center">
+                <AlertTriangle className="w-6 h-6 text-red-600" />
+              </div>
+              <div className="flex-1">
+                <h3 className="text-lg font-semibold text-slate-900 dark:text-white">
+                  确认删除标签
+                </h3>
+                <p className="mt-2 text-sm text-slate-500">
+                  确定要删除标签 &quot;<span className="font-medium text-slate-700 dark:text-slate-300">{tagToDelete?.name}</span>&quot; 吗？此操作无法撤销。
+                </p>
+                {deleteError && (
+                  <div className="mt-3 p-3 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
+                    <p className="text-sm text-red-600 dark:text-red-400">{deleteError}</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+          <DialogFooter className="px-6 py-4 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-700">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setShowDeleteConfirm(false);
+                setTagToDelete(null);
+                setDeleteError(null);
+              }}
+            >
+              取消
+            </Button>
+            <Button
+              onClick={() => {
+                if (tagToDelete) {
+                  deleteMutation.mutate(tagToDelete.id);
+                }
+              }}
+              disabled={deleteMutation.isPending}
+              className="bg-red-600 hover:bg-red-700"
+            >
+              {deleteMutation.isPending ? '删除中...' : '确认删除'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
