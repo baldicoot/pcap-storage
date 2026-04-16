@@ -31,6 +31,7 @@ def create_default_admin():
         db.add(admin)
         db.commit()
         print("Default admin user created: username=admin, password=admin")
+        print("WARNING: Please change the default password immediately after first login!")
     finally:
         db.close()
 

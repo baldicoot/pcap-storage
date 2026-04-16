@@ -1,5 +1,5 @@
 #!/bin/bash
-# Deployment script - builds frontend and starts production server
+# Production deployment script - builds frontend and starts production server
 
 set -e
 
@@ -8,45 +8,78 @@ PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 
 echo "=== Deploying PCAP Storage ==="
 
-# Function to check if storage path is writable
-check_storage_path() {
-    # Load .env file to get STORAGE_PATH
-    if [ -f "$PROJECT_DIR/.env" ]; then
-        STORAGE_PATH=$(grep "^STORAGE_PATH=" "$PROJECT_DIR/.env" | cut -d'=' -f2)
-    fi
+# Load .env file
+if [ -f "$PROJECT_DIR/.env" ]; then
+    set -a
+    source "$PROJECT_DIR/.env"
+    set +a
+else
+    echo "ERROR: .env file not found at $PROJECT_DIR/.env"
+    echo "Copy .env.example to .env and configure it first:"
+    echo "  cp $PROJECT_DIR/.env.example $PROJECT_DIR/.env"
+    exit 1
+fi
 
-    # Default path if not found in .env
-    STORAGE_PATH=${STORAGE_PATH:-/data/pcaps}
-
-    # Check if directory exists
-    if [ ! -d "$STORAGE_PATH" ]; then
-        echo "ERROR: Storage path does not exist: $STORAGE_PATH"
-        echo "Please create the directory or check your STORAGE_PATH configuration in .env"
-        exit 1
-    fi
-
-    # Check if directory is writable
-    if [ ! -w "$STORAGE_PATH" ]; then
-        echo "ERROR: Storage path is not writable: $STORAGE_PATH"
-        echo "Please grant write permissions to the current user or change STORAGE_PATH in .env"
-        exit 1
-    fi
-
-    echo "Storage path check passed: $STORAGE_PATH"
-}
-
-# Check storage path before starting
-check_storage_path
+# Check Python virtual environment
+if [ ! -d "$PROJECT_DIR/venv" ]; then
+    echo "Virtual environment not found. Running setup..."
+    bash "$SCRIPT_DIR/setup_backend.sh"
+fi
 
 cd "$PROJECT_DIR"
+source venv/bin/activate
+
+# Create storage directory if not exists
+STORAGE_PATH=${STORAGE_PATH:-/data/pcaps}
+if [ ! -d "$STORAGE_PATH" ]; then
+    echo "Creating storage directory: $STORAGE_PATH"
+    mkdir -p "$STORAGE_PATH"
+fi
+
+# Check storage path is writable
+if [ ! -w "$STORAGE_PATH" ]; then
+    echo "ERROR: Storage path is not writable: $STORAGE_PATH"
+    echo "Run: sudo chown \$(whoami) $STORAGE_PATH"
+    exit 1
+fi
+echo "Storage path: $STORAGE_PATH"
+
+# Run database migrations
+echo "Running database migrations..."
+alembic upgrade head
 
 # Build frontend
 echo "Building frontend..."
-cd frontend
+cd "$PROJECT_DIR/frontend"
+
+# Check node_modules
+if [ ! -d "node_modules" ]; then
+    echo "Installing frontend dependencies..."
+    npm install
+fi
+
 npm run build
 
+if [ ! -d "$PROJECT_DIR/frontend/dist" ]; then
+    echo "ERROR: Frontend build failed - dist/ directory not found"
+    exit 1
+fi
+echo "Frontend build complete."
+
 # Start production server
-echo "Starting production server on http://0.0.0.0:8000 ..."
 cd "$PROJECT_DIR"
-source venv/bin/activate
-uvicorn app.main:app --host 0.0.0.0 --port 8000
+WORKERS=${WORKERS:-1}
+HOST=${HOST:-0.0.0.0}
+PORT=${PORT:-8000}
+
+echo ""
+echo "=== Starting Production Server ==="
+echo "Host:    $HOST"
+echo "Port:    $PORT"
+echo "Workers: $WORKERS"
+echo "URL:     http://$HOST:$PORT"
+echo ""
+echo "WARNING: Default admin password is 'admin'. Change it immediately after first login!"
+echo ""
+
+uvicorn app.main:app --host "$HOST" --port "$PORT" --workers "$WORKERS"

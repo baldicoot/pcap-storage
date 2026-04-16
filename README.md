@@ -20,7 +20,13 @@ pcap-storage/
 │       ├── features/       # 功能页面
 │       └── hooks/          # 自定义 React Hooks
 ├── alembic/                # 数据库迁移
-└── scripts/                # 开发部署脚本
+├── scripts/                # 开发部署脚本
+├── deploy/                 # 生产部署配置
+│   ├── systemd/            # systemd 服务单元文件
+│   └── nginx/              # Nginx 反向代理配置
+├── Dockerfile              # Docker 镜像构建
+├── docker-compose.yml      # Docker Compose 编排
+└── DEPLOY.md               # 详细部署文档
 ```
 
 ## 技术栈
@@ -34,10 +40,25 @@ pcap-storage/
 ### 环境要求
 
 - Python 3.12+
-- PostgreSQL
+- PostgreSQL 14+
 - Node.js 18+
 
-### 安装与启动
+### Docker 部署（推荐新手使用）
+
+```bash
+# 1. 配置环境变量
+cp .env.docker.example .env
+# 编辑 .env，设置 SECRET_KEY 和 POSTGRES_PASSWORD
+
+# 2. 启动
+docker compose up -d
+
+# 3. 访问
+# http://localhost:8000
+# 默认账号: admin / admin（首次登录后请立即修改密码）
+```
+
+### 手动安装与启动
 
 ```bash
 # 1. 安装后端依赖
@@ -45,7 +66,7 @@ pip install -r requirements.txt
 
 # 2. 配置环境变量
 cp .env.example .env
-# 编辑 .env 配置数据库连接等
+# 编辑 .env 配置数据库连接和 SECRET_KEY
 
 # 3. 初始化数据库
 alembic upgrade head
@@ -63,6 +84,8 @@ npm run dev -- --host 0.0.0.0
 ```
 
 访问 http://localhost:3000，默认管理员账户: `admin` / `admin`
+
+> **生产部署**: 详见 [DEPLOY.md](pcap-storage/DEPLOY.md)，包含 Docker 部署、Nginx 配置、Systemd 进程管理等完整指南。
 
 ## 核心功能
 
@@ -156,6 +179,7 @@ bash scripts/deploy.sh          # 生产部署
 
 ## 项目文档
 
+- [DEPLOY.md](pcap-storage/DEPLOY.md) - 详细部署指南（Docker / 手动 / Nginx / Systemd）
 - [CLAUDE.md](CLAUDE.md) - Claude Code 工作指南
 - 后端 API 文档: http://localhost:8000/docs (Swagger UI)
 

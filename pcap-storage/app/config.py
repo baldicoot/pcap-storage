@@ -8,6 +8,10 @@ class Settings(BaseSettings):
     api_v1_prefix: str = "/api/v1"
     secret_key: str
     max_file_size: int = 10737418240  # 10GB
+    cors_origins: str = "http://localhost:3000"
+    workers: int = 1
+    host: str = "0.0.0.0"
+    port: int = 8000
 
     class Config:
         env_file = ".env"

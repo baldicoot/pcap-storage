@@ -29,7 +29,11 @@ pcap-storage/
 │   └── vite.config.ts      # Vite 配置（/api 代理到后端）
 ├── alembic/                # 数据库迁移
 ├── scripts/                # 开发部署脚本
-└── tests/                  # 后端测试
+├── deploy/                 # 生产部署配置（systemd、nginx）
+├── tests/                  # 后端测试
+├── Dockerfile              # Docker 镜像构建
+├── docker-compose.yml      # Docker Compose 编排
+└── DEPLOY.md               # 详细部署文档
 ```
 
 ### 架构决策
@@ -147,7 +151,8 @@ JWT Bearer Token 认证。Token 放在 `Authorization: Bearer <token>` 请求头
 
 ## CORS 配置
 
-后端 CORS 配置了特定的来源（非 `*`）。如需添加新的前端来源，请修改 `app/main.py`。
+CORS 允许的来源通过环境变量 `CORS_ORIGINS` 配置（逗号分隔），定义在 `app/config.py` 中。
+生产环境在 `.env` 中设置，无需修改源代码。
 
 ## 主要依赖
 
@@ -181,3 +186,4 @@ JWT Bearer Token 认证。Token 放在 `Authorization: Bearer <token>` 请求头
 - 上传页面：标签选择改为下拉框（支持搜索、折叠显示）
 - 侧边栏导航：统一标题（数据统计、数据列表、标签列表、数据上传、用户管理）
 - 修复数据包下载认证问题（使用 axios blob 下载替代 window.open）
+- 部署改进：添加 Dockerfile/docker-compose、CORS 环境变量配置、生产静态文件服务、systemd/nginx 配置、DEPLOY.md 部署文档
