@@ -85,7 +85,7 @@ npm run dev -- --host 0.0.0.0
 
 访问 http://localhost:3000，默认管理员账户: `admin` / `admin`
 
-> **生产部署**: 详见 [DEPLOY.md](pcap-storage/DEPLOY.md)，包含 Docker 部署、Nginx 配置、Systemd 进程管理等完整指南。
+> **生产部署**: 详见 [DEPLOY.md](DEPLOY.md)，包含 Docker 部署、Nginx 配置、Systemd 进程管理等完整指南。
 
 ## 核心功能
 
@@ -179,7 +179,7 @@ bash scripts/deploy.sh          # 生产部署
 
 ## 项目文档
 
-- [DEPLOY.md](pcap-storage/DEPLOY.md) - 详细部署指南（Docker / 手动 / Nginx / Systemd）
+- [DEPLOY.md](DEPLOY.md) - 详细部署指南（Docker / 手动 / Nginx / Systemd）
 - [CLAUDE.md](CLAUDE.md) - Claude Code 工作指南
 - 后端 API 文档: http://localhost:8000/docs (Swagger UI)
 

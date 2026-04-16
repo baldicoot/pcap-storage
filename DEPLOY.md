@@ -160,9 +160,20 @@ bash scripts/setup_backend.sh
 ```bash
 cd frontend
 npm install
+```
+
+**前后端分离部署时**，需在构建前配置后端地址：
+
+```bash
+# 如果前端和后端不在同一域名/端口，需要设置 VITE_API_URL
+# （该变量在构建时写入前端代码，运行时无法修改）
+echo "VITE_API_URL=https://api.example.com" > .env
+
 npm run build
 cd ..
 ```
+
+如果前后端由同一个 FastAPI 服务提供（即 Nginx 代理到同一 uvicorn），则无需设置 `VITE_API_URL`。
 
 ### 7. 启动服务
 
