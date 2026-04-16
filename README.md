@@ -170,8 +170,8 @@ bash scripts/deploy.sh          # 生产部署
 ## 已知问题与解决方案
 
 ### bcrypt 版本兼容性
-- **问题**: bcrypt 5.0.0 与 passlib 1.7.4 不兼容
-- **解决**: requirements.txt 中锁定 `bcrypt==4.3.0`
+- **问题**: bcrypt 4.1+ 移除了 `__about__` 属性，导致 passlib 1.7.4 报错 `module 'bcrypt' has no attribute '__about__'`
+- **解决**: requirements.txt 中锁定 `bcrypt==4.0.1`
 
 ### 文件下载认证
 - **问题**: `window.open` 下载不会携带 JWT Token
