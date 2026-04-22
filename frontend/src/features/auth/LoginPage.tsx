@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { authApi } from '@/api/auth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { SliderCaptcha } from '@/components/SliderCaptcha';
 import { cn } from '@/lib/utils';
 
 export function LoginPage() {
@@ -12,13 +13,21 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+  const [captchaKey, setCaptchaKey] = useState(0);
+  const [isVerified, setIsVerified] = useState(false);
   const { login } = useAuth();
   const navigate = useNavigate();
+
+  const handleCaptchaVerified = useCallback((verified: boolean) => {
+    setIsVerified(verified);
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
     setError('');
+    setIsVerified(false);
+    setCaptchaKey((k) => k + 1);
     try {
       const response = await authApi.login({ username, password });
       login(response.access_token, response.user);
@@ -159,9 +168,12 @@ export function LoginPage() {
               </div>
             </div>
 
+              {/* Slider Captcha */}
+              <SliderCaptcha key={captchaKey} onVerified={handleCaptchaVerified} />
+
             <Button
               type="submit"
-              disabled={isLoading}
+              disabled={isLoading || !isVerified}
               className={cn(
                 "w-full h-11 rounded-lg font-medium",
                 "bg-slate-900 dark:bg-cyan-600",
