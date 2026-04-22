@@ -26,14 +26,14 @@ export function LoginPage() {
     e.preventDefault();
     setIsLoading(true);
     setError('');
-    setIsVerified(false);
-    setCaptchaKey((k) => k + 1);
     try {
       const response = await authApi.login({ username, password });
       login(response.access_token, response.user);
       navigate('/stats');
     } catch (err: any) {
       setError(err.response?.data?.detail || '登录失败，请检查用户名和密码');
+      setIsVerified(false);
+      setCaptchaKey((k) => k + 1);
     } finally {
       setIsLoading(false);
     }

@@ -20,7 +20,7 @@ async def login(
     auth_service = AuthService(db)
     user = auth_service.authenticate_user(data.username, data.password)
     if not user:
-        raise HTTPException(status_code=401, detail="Invalid username or password")
+        raise HTTPException(status_code=401, detail="用户名或密码错误")
 
     # Update last login time
     from datetime import datetime, timezone
